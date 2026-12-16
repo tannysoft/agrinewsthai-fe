@@ -9,8 +9,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { getCategories } from "@/lib/wp";
 import { organizationSchema, websiteSchema } from "@/lib/schema";
 
-/** Google tag from the WordPress site (Site Kit), so Analytics keeps the same property. */
-const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "GT-KT9B75C";
+/** GA4 measurement ID (stream "www.agrinewsthai.com - GA4"). */
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-GZRMGKQC0V";
 
 const googleSans = Google_Sans({
   variable: "--font-google-sans",
