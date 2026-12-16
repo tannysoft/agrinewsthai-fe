@@ -34,6 +34,7 @@ export default async function TagPaginatedPage({ params }: Props) {
     tagId: tag.id,
     page,
     perPage: 12,
+    total: tag.count,
   });
   if (!posts.length) notFound();
 

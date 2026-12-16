@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { TOPICS, getTopic } from "@/lib/topics";
@@ -190,6 +191,7 @@ export default async function TopicPage({ params }: Props) {
             <span className="text-sm text-ink-3">
               {cropSeries.latest.unit} {headSeries.label}
             </span>
+            <StaleNote rec={cropSeries.latest} />
           </Link>
         )}
       </ArchiveHeader>

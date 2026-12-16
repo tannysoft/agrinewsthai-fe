@@ -50,7 +50,7 @@ export default async function TagPage({ params }: Props) {
   if (!tag) notFound();
 
   const [{ data: posts, totalPages, total }, relatedTagsRes] = await Promise.all([
-    getPostsByTag({ tagId: tag.id, page, perPage: 12 }),
+    getPostsByTag({ tagId: tag.id, page, perPage: 12, total: tag.count }),
     getTags({ perPage: 12 }),
   ]);
 

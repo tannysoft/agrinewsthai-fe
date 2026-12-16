@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import { CROPS } from "@/lib/crops";
 import { formatPrice, getDITSeries } from "@/lib/dit";
 
@@ -20,6 +21,7 @@ export async function CropPriceCards() {
                 {rec ? formatPrice(rec) : "ไม่มีราคา"}
               </span>
               {rec && <span className="mt-0.5 text-xs text-ink-3">{rec.unit}</span>}
+              <StaleNote rec={rec} className="mt-2" />
             </Link>
           </li>
         );

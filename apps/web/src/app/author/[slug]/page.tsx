@@ -39,7 +39,7 @@ export default async function AuthorPage({ params }: Props) {
   const author = await getAuthorBySlug(slug);
   if (!author) notFound();
 
-  const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: PER_PAGE, page: 1 });
+  const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: PER_PAGE, page: 1, total: "count" });
   if (!posts.length) notFound();
 
   const url = `${SITE_URL}/author/${slug}`;

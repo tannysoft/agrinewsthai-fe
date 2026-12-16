@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import type { Metadata } from "next";
 import {
   getDITGroups,
@@ -140,6 +141,7 @@ export default async function PricesPage({ searchParams }: Props) {
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap font-heading font-bold text-lg text-leaf tabular-nums">
                         {rec ? formatPrice(rec) : <span className="font-sans font-normal text-sm text-ink-3">ไม่มีข้อมูล</span>}
+                        <StaleNote rec={rec} className="mt-1 block font-sans font-semibold" />
                       </td>
                       <td className="px-4 py-3.5 text-sm text-ink-2 hidden sm:table-cell">{rec?.unit ?? "–"}</td>
                       <td className="px-4 py-3.5 text-sm text-ink-3 hidden md:table-cell text-right whitespace-nowrap">

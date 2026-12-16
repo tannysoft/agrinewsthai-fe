@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import { HOME_PRICE_ITEMS, formatPrice, getDITLatestPrices } from "@/lib/dit";
 import { PRICE_ICONS, latestPriceDate } from "./PriceWidget";
 
@@ -26,6 +27,7 @@ export async function PriceWidgetMini({ limit = 6 }: { limit?: number }) {
                   {rec ? formatPrice(rec) : "–"}
                 </span>
                 {rec && <span className="block text-[11px] text-ink-3">{rec.unit}</span>}
+                <StaleNote rec={rec} className="mt-1 text-[10px]" />
               </span>
             </li>
           );

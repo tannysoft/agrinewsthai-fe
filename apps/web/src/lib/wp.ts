@@ -131,12 +131,14 @@ export async function getPosts(params: {
   after?: string;
   /** Payload only: stories by one author (/author/{slug}). */
   authorId?: number;
+  /** Payload only: "count" for archives that show page numbers (see findPosts). */
+  total?: "count" | number;
 } = {}) {
   if (USE_PAYLOAD) {
     // A `fields` list means a light query (sitemaps, counters): ids, dates, categories.
     return cms.findPosts({ ...params, minimal: Boolean(params.fields) });
   }
-  const { categories, categoriesExclude, exclude, include, embed = true, fields, offset, after, ...rest } = params;
+  const { categories, categoriesExclude, exclude, include, embed = true, fields, offset, after, total: _total, ...rest } = params;
   return wpFetch<WPPost[]>(
     "/posts",
     {
@@ -248,8 +250,10 @@ export async function getPostsByTag(params: {
   tagId: number;
   page?: number;
   perPage?: number;
+  /** The tag's story count (tag.count), so the list needs no count query. */
+  total?: number;
 }) {
-  if (USE_PAYLOAD) return cms.findPosts({ tagId: params.tagId, page: params.page, perPage: params.perPage ?? 12 });
+  if (USE_PAYLOAD) return cms.findPosts({ tagId: params.tagId, page: params.page, perPage: params.perPage ?? 12, total: params.total });
   return wpFetch<WPPost[]>(
     "/posts",
     {

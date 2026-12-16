@@ -37,6 +37,7 @@ export default async function CategoryPaginatedPage({ params }: Props) {
   const offset = page1Count + pagedPerPage * (page - 2); // page=2 → 13, page=3 → 25
 
   const { data: posts, total } = await getPosts({
+    total: "count",
     perPage: pagedPerPage,
     page: 1,
     offset,

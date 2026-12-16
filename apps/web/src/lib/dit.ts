@@ -87,11 +87,28 @@ export async function getDITPrices(
   return data?.data ?? [];
 }
 
-/** Latest single price record for a product (most recent within last 14 days). */
+/**
+ * How far back to look for a product's latest price. Seasonal produce (durian)
+ * goes unreported for months; the site then shows the last known price with
+ * its date (see staleNote) instead of nothing.
+ */
+export const LOOKBACK_DAYS = 365;
+/** A latest price older than this is shown as "ราคาล่าสุด …" rather than today's. */
+export const STALE_DAYS = 14;
+/** Fruit only traded in season: a stale price is labelled นอกฤดู. */
+const SEASONAL = new Set(["W14020", "W14021", "P14019", "P14020"]);
+
+const daysAgo = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Latest single price record for a product (most recent within LOOKBACK_DAYS). */
 export async function getDITLatestPrice(
   productId: string
 ): Promise<DITPriceRecord | null> {
-  const records = (await getDITPrices(productId)).filter(hasPrice);
+  const records = (await getDITPrices(productId, { from: daysAgo(LOOKBACK_DAYS) })).filter(hasPrice);
   if (!records.length) return null;
   // Records typically come ascending by date; pick latest
   const sorted = [...records].sort(
@@ -122,18 +139,36 @@ export type DITSeries = {
   history: DITPriceRecord[];
 };
 
-/** A product's priced history over the last `days` days plus its two most recent prices. */
+/**
+ * A product's two most recent prices (within LOOKBACK_DAYS) and its priced
+ * history over the `days` days up to the latest one — off season that is the
+ * end of last season rather than an empty chart.
+ */
 export async function getDITSeries(productId: string, days = 90): Promise<DITSeries> {
-  const from = new Date();
-  from.setDate(from.getDate() - days);
-  const history = (await getDITPrices(productId, { from: from.toISOString().slice(0, 10) }))
+  const all = (await getDITPrices(productId, { from: daysAgo(LOOKBACK_DAYS) }))
     .filter(hasPrice)
     .sort((a, b) => a.price_date.localeCompare(b.price_date));
+  const latest = all.at(-1) ?? null;
+  const since = latest ? new Date(Date.parse(latest.price_date.replace(" ", "T")) - days * 86_400_000).toISOString().slice(0, 10) : "";
   return {
-    latest: history.at(-1) ?? null,
-    previous: history.at(-2) ?? null,
-    history,
+    latest,
+    previous: all.at(-2) ?? null,
+    history: latest ? all.filter((r) => r.price_date.slice(0, 10) >= since) : [],
   };
+}
+
+/** True when the latest price is older than STALE_DAYS (not today's market). */
+export function isStale(rec: DITPriceRecord | null | undefined): boolean {
+  if (!rec?.price_date) return false;
+  const t = Date.parse(rec.price_date.replace(" ", "T") + "+07:00");
+  return Number.isFinite(t) && Date.now() - t > STALE_DAYS * 86_400_000;
+}
+
+/** "นอกฤดู · ราคาล่าสุด 2 ต.ค. 69" for an old price; null when it's current. */
+export function staleNote(rec: DITPriceRecord | null | undefined): string | null {
+  if (!rec || !isStale(rec)) return null;
+  const when = `ราคาล่าสุด ${priceDateShort(rec.price_date)}`;
+  return SEASONAL.has(rec.product_id) ? `นอกฤดู · ${when}` : when;
 }
 
 /** Fetch many latest prices in parallel. */

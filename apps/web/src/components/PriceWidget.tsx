@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import { CROPS } from "@/lib/crops";
 import type { ReactNode } from "react";
 import {
@@ -76,6 +77,7 @@ export async function PriceWidget() {
                     {rec ? formatPrice(rec) : "ไม่มีข้อมูล"}
                   </span>
                   {rec && <span className="mt-1 text-xs text-ink-3">{rec.unit}</span>}
+                  <StaleNote rec={rec} className="mt-2" />
                 </Link>
               </li>
             );

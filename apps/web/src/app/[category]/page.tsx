@@ -32,6 +32,7 @@ export default async function CategoryPage({ params }: Props) {
   if (!cat) notFound();
 
   const { data: posts, total } = await getPosts({
+    total: "count",
     perPage: 13,
     page,
     categories: cat.id,

@@ -25,7 +25,7 @@ export default async function AuthorPaginatedPage({ params }: Props) {
   const author = await getAuthorBySlug(slug);
   if (!author) notFound();
 
-  const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: 12, page });
+  const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: 12, page, total: "count" });
   if (!posts.length) notFound();
 
   return (

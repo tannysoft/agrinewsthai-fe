@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { StaleNote } from "@/components/StaleNote";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CROPS, getCrop } from "@/lib/crops";
-import { formatPrice, getDITSeries, midPrice, priceDateShort, type DITPriceRecord } from "@/lib/dit";
+import { formatPrice, getDITSeries, isStale, midPrice, priceDateShort, type DITPriceRecord } from "@/lib/dit";
 import { getPosts } from "@/lib/wp";
 import { ArchiveHeader } from "@/components/ArchiveHeader";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -119,6 +120,7 @@ export default async function CropPricePage({ params }: Props) {
                 <Change latest={head.latest} previous={head.previous} />
               </p>
               <p className="mt-1 text-sm text-ink-3">ข้อมูลวันที่ {thDate(head.latest.price_date)}</p>
+              <StaleNote rec={head.latest} className="mt-3 text-xs" />
             </>
           ) : (
             <p className="mt-2 text-ink-2">ช่วงนี้ยังไม่มีราคารายงาน</p>
@@ -126,7 +128,9 @@ export default async function CropPricePage({ params }: Props) {
         </div>
 
         <div className="lg:col-span-8 min-w-0">
-          <h2 className="font-heading font-bold text-lg text-ink">ราคา{head.label} ย้อนหลัง 90 วัน</h2>
+          <h2 className="font-heading font-bold text-lg text-ink">
+            ราคา{head.label} {isStale(head.latest) ? "90 วันก่อนราคาล่าสุด" : "ย้อนหลัง 90 วัน"}
+          </h2>
           <p className="text-sm text-ink-3">ค่ากลางระหว่างราคาต่ำสุดและสูงสุดของแต่ละวัน ({head.latest?.unit ?? "บาท"})</p>
           <div className="mt-4">
             <PriceChart points={points} unit={head.latest?.unit ?? ""} label={head.label} />
@@ -157,6 +161,7 @@ export default async function CropPricePage({ params }: Props) {
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap font-heading font-bold text-lg text-ink tabular-nums">
                       {r.latest ? formatPrice(r.latest) : <span className="font-sans font-normal text-sm text-ink-3">ไม่มีราคา</span>}
+                      <StaleNote rec={r.latest} className="mt-1 block font-sans font-semibold" />
                       <span className="block font-sans text-xs font-normal sm:hidden">
                         <Change latest={r.latest} previous={r.previous} />
                       </span>
