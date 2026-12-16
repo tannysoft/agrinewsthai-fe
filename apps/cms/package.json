@@ -25,6 +25,7 @@
     "sizes:mark": "bash scripts/mark-sizes-ready.sh"
   },
   "dependencies": {
+    "@agrinewsthai/shared": "workspace:*",
     "@opennextjs/cloudflare": "^1.20.15",
     "@payloadcms/db-d1-sqlite": "3.92.1",
     "@payloadcms/next": "3.92.1",
@@ -35,11 +36,10 @@
     "@payloadcms/ui": "3.92.1",
     "cross-env": "10.1.0",
     "graphql": "^16.8.1",
-    "next": "16.4.4",
+    "next": "16.4.6",
     "payload": "3.92.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "@agrinewsthai/shared": "workspace:*"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3",
@@ -49,7 +49,7 @@
     "@types/react-dom": "19.3.0",
     "dotenv": "16.4.7",
     "eslint": "^9.16.0",
-    "eslint-config-next": "16.4.4",
+    "eslint-config-next": "16.4.6",
     "jsdom": "28.0.0",
     "sharp": "^0.35.5",
     "tsx": "4.23.15",
