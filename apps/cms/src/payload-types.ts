@@ -73,6 +73,8 @@ export interface Config {
     tags: Tag;
     media: Media;
     users: User;
+    redirects: Redirect;
+    'not-found-logs': NotFoundLog;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -86,6 +88,8 @@ export interface Config {
     tags: TagsSelect<false> | TagsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    redirects: RedirectsSelect<false> | RedirectsSelect<true>;
+    'not-found-logs': NotFoundLogsSelect<false> | NotFoundLogsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -289,18 +293,19 @@ export interface Tag {
   createdAt: string;
 }
 /**
+ * ชื่อที่แสดง รูปโปรไฟล์ และประวัติย่อ ใช้เป็นชื่อผู้เขียนบนข่าวและหน้า /author/{slug}
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
+  /**
+   * แสดงเป็นชื่อผู้เขียนบนข่าว ใช้ชื่อจริงหรือนามปากกา ไม่ใช่ชื่อล็อกอิน
+   */
   name: string;
   slug?: string | null;
   role: 'admin' | 'editor' | 'author';
-  /**
-   * ปิดไว้ เว็บจะแสดงผู้เขียนเป็น “กองบรรณาธิการ”
-   */
-  showByline?: boolean | null;
   bio?: string | null;
   avatar?: (number | null) | Media;
   updatedAt: string;
@@ -373,6 +378,53 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * ย้าย URL เก่าไปหน้าใหม่ มีผลบนเว็บภายในประมาณ 1 นาทีหลังบันทึก
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects".
+ */
+export interface Redirect {
+  id: number;
+  /**
+   * เช่น /old-page หรือวาง URL เต็มก็ได้ (ระบบตัดโดเมนออกให้)
+   */
+  from: string;
+  match: 'exact' | 'prefix' | 'regex';
+  /**
+   * เช่น /news/12345 หรือ https://… ไม่ต้องใส่ถ้าเป็น 410
+   */
+  to?: string | null;
+  type: '301' | '302' | '307' | '410';
+  enabled?: boolean | null;
+  note?: string | null;
+  hits?: number | null;
+  lastHitAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * URL ที่มีคนเปิดแล้วไม่พบหน้า (นับจากเว็บจริง ไม่รวมบอทสแกนไฟล์ระบบ) เปิดรายการแล้วใส่ “Redirect ไปที่” เพื่อแก้ได้ทันที
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "not-found-logs".
+ */
+export interface NotFoundLog {
+  id: number;
+  path: string;
+  hits?: number | null;
+  lastSeenAt?: string | null;
+  referer?: string | null;
+  userAgent?: string | null;
+  redirect?: (number | null) | Redirect;
+  /**
+   * เช่น /news/12345 บันทึกแล้วจะสร้าง redirect ให้ (เว็บใช้ได้ภายใน ~1 นาที)
+   */
+  redirectTo?: string | null;
+  redirectType?: ('301' | '302' | '410') | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -419,6 +471,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'redirects';
+        value: number | Redirect;
+      } | null)
+    | ({
+        relationTo: 'not-found-logs';
+        value: number | NotFoundLog;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -600,7 +660,6 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   role?: T;
-  showByline?: T;
   bio?: T;
   avatar?: T;
   updatedAt?: T;
@@ -624,6 +683,38 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "redirects_select".
+ */
+export interface RedirectsSelect<T extends boolean = true> {
+  from?: T;
+  match?: T;
+  to?: T;
+  type?: T;
+  enabled?: T;
+  note?: T;
+  hits?: T;
+  lastHitAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "not-found-logs_select".
+ */
+export interface NotFoundLogsSelect<T extends boolean = true> {
+  path?: T;
+  hits?: T;
+  lastSeenAt?: T;
+  referer?: T;
+  userAgent?: T;
+  redirect?: T;
+  redirectTo?: T;
+  redirectType?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

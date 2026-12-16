@@ -16,6 +16,8 @@ import { Posts } from './collections/Posts'
 import { Pages } from './collections/Pages'
 import { Categories } from './collections/Categories'
 import { Tags } from './collections/Tags'
+import { Redirects } from './collections/Redirects'
+import { NotFoundLogs } from './collections/NotFoundLogs'
 import { articleEditor } from './lib/editor'
 import { mediaFileURL, MEDIA_URL, WEB_URL } from './lib/env'
 import { cloudflareEmailAdapter } from './lib/email'
@@ -32,10 +34,17 @@ const isScript = process.env.PAYLOAD_SCRIPT === '1'
 // workers would otherwise all start wrangler against the same local D1.
 const isBuild = process.env.NEXT_PHASE === 'phase-production-build'
 
+/** Error objects stringify to {}: keep the message of `err.cause` (e.g. D1's "DB is overloaded"). */
+const withCause = (obj: object) => {
+  const err = (obj as { err?: { cause?: unknown } }).err
+  if (!err || typeof err !== 'object' || !(err.cause instanceof Error)) return obj
+  return { ...obj, err: { ...err, cause: { message: err.cause.message, name: err.cause.name } } }
+}
+
 const createLog =
   (level: string, fn: typeof console.log) => (objOrMsg: object | string, msg?: string) => {
     if (typeof objOrMsg === 'string') fn(JSON.stringify({ level, msg: objOrMsg }))
-    else fn(JSON.stringify({ level, ...objOrMsg, msg: msg ?? (objOrMsg as { msg?: string }).msg }))
+    else fn(JSON.stringify({ level, ...withCause(objOrMsg), msg: msg ?? (objOrMsg as { msg?: string }).msg }))
   }
 
 const cloudflareLogger = {
@@ -68,7 +77,7 @@ export default buildConfig({
     supportedLanguages: { th, en },
     fallbackLanguage: 'th',
   },
-  collections: [Posts, Pages, Categories, Tags, Media, Users],
+  collections: [Posts, Pages, Categories, Tags, Media, Users, Redirects, NotFoundLogs],
   editor: articleEditor,
   // Forgot-password and other auth mail via Cloudflare Email Sending.
   email: cloudflareEmailAdapter,

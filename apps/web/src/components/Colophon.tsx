@@ -2,16 +2,13 @@ import Link from "next/link";
 import type { WPCategory } from "@/lib/wp";
 import { CROPS } from "@/lib/crops";
 import { TOPICS } from "@/lib/topics";
+import { FacebookIcon } from "@/components/icons";
 
 const SOCIALS: { name: string; href: string; icon: React.ReactNode }[] = [
   {
     name: "Facebook",
-    href: "https://www.facebook.com/",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M13.5 21v-7.5h2.5l.5-3h-3V8.5c0-.85.25-1.5 1.5-1.5H17V4.3c-.3-.05-1.3-.15-2.45-.15-2.45 0-4.05 1.45-4.05 4.1V10.5H8v3h2.5V21h3z" />
-      </svg>
-    ),
+    href: "https://www.facebook.com/agrinewsthai",
+    icon: <FacebookIcon />,
   },
   {
     name: "Instagram",
@@ -35,7 +32,7 @@ const SOCIALS: { name: string; href: string; icon: React.ReactNode }[] = [
   },
   {
     name: "YouTube",
-    href: "https://www.youtube.com/",
+    href: "https://www.youtube.com/@agrinewsthai",
     icon: (
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
         <path d="M22 8.2c-.2-1.5-.9-2.2-2.4-2.4C17.6 5.5 12 5.5 12 5.5s-5.6 0-7.6.3C2.9 6 2.2 6.7 2 8.2 1.7 10.2 1.7 12 1.7 12s0 1.8.3 3.8c.2 1.5.9 2.2 2.4 2.4 2 .3 7.6.3 7.6.3s5.6 0 7.6-.3c1.5-.2 2.2-.9 2.4-2.4.3-2 .3-3.8.3-3.8s0-1.8-.3-3.8zM10 15.5v-7l5.5 3.5-5.5 3.5z" />

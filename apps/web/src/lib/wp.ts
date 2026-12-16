@@ -428,6 +428,16 @@ export function getFeaturedImage(
   if (!media?.source_url) return null;
   const alt =
     media.alt_text && !isFilenameAlt(media.alt_text) ? media.alt_text : stripHtml(post.title.rendered);
+  return getMediaImage(media, alt, size);
+}
+
+/** Any library image (cover, author photo): nearest copy plus a srcset of the resized copies. */
+export function getMediaImage(
+  media: WPMedia,
+  alt: string,
+  size: keyof typeof TARGET_WIDTH = "medium_large"
+): FeaturedImage | null {
+  if (!media?.source_url) return null;
   const original = {
     source_url: media.source_url,
     width: media.media_details?.width ?? 1200,
@@ -493,20 +503,20 @@ export const isRealName = (name?: string | null) =>
 
 export function getBylineName(post: WPPost): string {
   const name = getAuthor(post)?.name?.trim();
-  return name && isRealName(name) ? name : "กองบรรณาธิการ";
+  // The CMS credits every author by display name; WordPress mode only real names.
+  return name && (USE_PAYLOAD || isRealName(name)) ? name : "กองบรรณาธิการ";
 }
 
-/** /author/{slug} when the byline is a real person, else null. */
+/** /author/{slug} for the story's author (CMS only), else null. */
 export function getAuthorHref(post: WPPost): string | null {
   const a = getAuthor(post);
-  return USE_PAYLOAD && a?.slug && isRealName(a.name) ? `/author/${a.slug}` : null;
+  return USE_PAYLOAD && a?.slug && a.name?.trim() ? `/author/${a.slug}` : null;
 }
 
 /** Author archive; Payload only (the WordPress REST API hides users). */
 export async function getAuthorBySlug(slug: string) {
   if (!USE_PAYLOAD) return null;
-  const a = await cms.findAuthorBySlug(slug);
-  return a && isRealName(a.name) ? a : null;
+  return cms.findAuthorBySlug(slug);
 }
 
 export function formatThaiDate(iso: string): string {

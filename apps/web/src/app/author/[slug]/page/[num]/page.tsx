@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getAuthorBySlug, getPosts } from "@/lib/wp";
 import { PostCard } from "@/components/PostCard";
 import { Pagination } from "@/components/Pagination";
-import { ArchiveHeader } from "@/components/ArchiveHeader";
+import { AuthorHeader } from "@/components/AuthorHeader";
 
 export const revalidate = 900;
 
@@ -23,14 +23,14 @@ export default async function AuthorPaginatedPage({ params }: Props) {
   if (page === 1) permanentRedirect(`/author/${slug}`);
 
   const author = await getAuthorBySlug(slug);
-  if (!author) permanentRedirect("/news");
+  if (!author) notFound();
 
   const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: 12, page });
   if (!posts.length) notFound();
 
   return (
     <>
-      <ArchiveHeader title={author.name} total={total} page={page} />
+      <AuthorHeader name={author.name} avatar={author.avatar} total={total} page={page} />
       <section className="mx-auto max-w-[1400px] px-4 md:px-6 py-10 md:py-14">
         <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((p) => (

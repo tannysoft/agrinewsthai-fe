@@ -328,7 +328,7 @@ function MetaSep() {
 function ShareButtons({ url, title }: { url: string; title: string }) {
   const u = encodeURIComponent(url);
   const links = [
-    { name: "แชร์ไปที่ Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}`, Icon: FacebookIcon, tone: "hover:bg-[#1877f2] hover:border-[#1877f2]" },
+    { name: "แชร์ไปที่ Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${u}`, Icon: FacebookIcon, tone: "hover:bg-[#0866ff] hover:border-[#0866ff]" },
     { name: "แชร์ไปที่ LINE", href: `https://social-plugins.line.me/lineit/share?url=${u}`, Icon: LineIcon, tone: "hover:bg-[#06c755] hover:border-[#06c755]" },
     { name: "แชร์ไปที่ X", href: `https://twitter.com/intent/tweet?url=${u}&text=${encodeURIComponent(title)}`, Icon: XIcon, tone: "hover:bg-ink hover:border-ink" },
   ];

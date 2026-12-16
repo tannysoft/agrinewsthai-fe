@@ -23,7 +23,7 @@ type PMedia = {
   sizes?: Record<string, { url: string; width: number; height: number | null }> | null;
 };
 type PTerm = { id: number; name: string; slug: string; description?: string | null; postCount?: number | null; parent?: number | PTerm | null };
-type PUser = { id: number; name: string; slug: string; showByline?: boolean | null };
+type PUser = { id: number; name: string; slug: string; bio?: string | null; avatar?: PMedia | number | null };
 type PSeo = {
   title?: string | null;
   description?: string | null;
@@ -75,7 +75,7 @@ const POPULATE = {
   media: { url: true, filename: true, prefix: true, mimeType: true, alt: true, width: true, height: true, sizes: true, sizesReady: true },
   categories: { name: true, slug: true },
   tags: { name: true, slug: true },
-  users: { name: true, slug: true, showByline: true },
+  users: { name: true, slug: true },
 };
 
 async function cms<T>(path: string, query: Record<string, unknown>, tags: string[], revalidate = 900): Promise<T | null> {
@@ -149,10 +149,7 @@ export function toWPPost(p: PPost): CMSPost {
   const published = p.publishedAt ?? p.updatedAt;
   const catSlug = orderedCats.find((c) => c.slug !== "slide")?.slug ?? orderedCats[0]?.slug ?? "news";
 
-  const authorOut: WPAuthor | null = author
-    ? // Bylines only for accounts marked "show byline"; otherwise the page credits the newsroom.
-      { id: author.id, name: author.showByline ? author.name : "", slug: author.slug }
-    : null;
+  const authorOut: WPAuthor | null = author ? { id: author.id, name: author.name, slug: author.slug } : null;
 
   return {
     id: p.id,
@@ -361,21 +358,25 @@ export async function countPosts(where: Where = {}) {
 
 // ---------- taxonomies ----------
 
-/** Author archive (/author/{slug}); null for unknown users and those who don't show a byline. */
-export async function findAuthorBySlug(slug: string): Promise<{ id: number; name: string; slug: string; description: string } | null> {
-  const res = await cms<FindResult<PUser & { bio?: string | null }>>(
+export type CMSAuthor = { id: number; name: string; slug: string; description: string; avatar: WPMedia | null };
+
+/** Author archive (/author/{slug}): any staff account; null for unknown slugs. */
+export async function findAuthorBySlug(slug: string): Promise<CMSAuthor | null> {
+  const res = await cms<FindResult<PUser>>(
     "/users",
     {
       where: { slug: { equals: safeDecode(slug) } },
       limit: 1,
-      depth: 0,
-      select: { name: true, slug: true, showByline: true, bio: true },
+      depth: 1,
+      select: { name: true, slug: true, bio: true, avatar: true },
+      populate: { media: POPULATE.media },
     },
     ["users"]
   );
   const u = res?.docs[0];
-  if (!u || !u.showByline) return null;
-  return { id: u.id, name: u.name, slug: u.slug, description: u.bio ?? "" };
+  if (!u) return null;
+  const avatar = obj(u.avatar);
+  return { id: u.id, name: u.name, slug: u.slug, description: u.bio ?? "", avatar: avatar ? toMedia(avatar) : null };
 }
 
 export async function findCategories(opts: { exclude?: number[] } = {}): Promise<WPCategory[]> {

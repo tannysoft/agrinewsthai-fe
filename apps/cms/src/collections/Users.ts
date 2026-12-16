@@ -15,6 +15,7 @@ export const Users: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
+    description: 'ชื่อที่แสดง รูปโปรไฟล์ และประวัติย่อ ใช้เป็นชื่อผู้เขียนบนข่าวและหน้า /author/{slug}',
     defaultColumns: ['name', 'email', 'role'],
     group: 'ตั้งค่า',
   },
@@ -35,7 +36,13 @@ export const Users: CollectionConfig = {
       unique: true,
       access: { read: ({ req }) => Boolean(req.user) },
     },
-    { name: 'name', label: 'ชื่อที่แสดง', type: 'text', required: true },
+    {
+      name: 'name',
+      label: 'ชื่อที่แสดง',
+      type: 'text',
+      required: true,
+      admin: { description: 'แสดงเป็นชื่อผู้เขียนบนข่าว ใช้ชื่อจริงหรือนามปากกา ไม่ใช่ชื่อล็อกอิน' },
+    },
     {
       name: 'slug',
       type: 'text',
@@ -59,16 +66,6 @@ export const Users: CollectionConfig = {
         { label: 'ผู้เขียน', value: 'author' },
       ],
       admin: { position: 'sidebar' },
-    },
-    {
-      name: 'showByline',
-      label: 'แสดงชื่อเป็นผู้เขียนบนหน้าเว็บ',
-      type: 'checkbox',
-      defaultValue: false,
-      admin: {
-        position: 'sidebar',
-        description: 'ปิดไว้ เว็บจะแสดงผู้เขียนเป็น “กองบรรณาธิการ”',
-      },
     },
     { name: 'bio', label: 'ประวัติย่อ', type: 'textarea' },
     { name: 'avatar', label: 'รูปโปรไฟล์', type: 'upload', relationTo: 'media' },

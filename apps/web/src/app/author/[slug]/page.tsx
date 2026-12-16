@@ -1,9 +1,9 @@
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getAuthorBySlug, getPosts } from "@/lib/wp";
 import { PostCard } from "@/components/PostCard";
 import { Pagination } from "@/components/Pagination";
-import { ArchiveHeader } from "@/components/ArchiveHeader";
+import { AuthorHeader } from "@/components/AuthorHeader";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL, breadcrumbSchema } from "@/lib/schema";
 
@@ -23,15 +23,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${author.name} ผู้เขียน`,
     description,
     alternates: { canonical: url },
-    openGraph: { type: "profile", url, title: author.name, description, locale: "th_TH" },
+    openGraph: {
+      type: "profile",
+      url,
+      title: author.name,
+      description,
+      locale: "th_TH",
+      ...(author.avatar?.source_url ? { images: [author.avatar.source_url] } : {}),
+    },
   };
 }
 
 export default async function AuthorPage({ params }: Props) {
   const { slug } = await params;
   const author = await getAuthorBySlug(slug);
-  // Old WordPress author URLs of staff without a public byline go to the news desk.
-  if (!author) permanentRedirect("/news");
+  if (!author) notFound();
 
   const { data: posts, total, totalPages } = await getPosts({ authorId: author.id, perPage: PER_PAGE, page: 1 });
   if (!posts.length) notFound();
@@ -41,14 +47,25 @@ export default async function AuthorPage({ params }: Props) {
     <>
       <JsonLd
         data={[
-          { "@context": "https://schema.org", "@type": "ProfilePage", url, mainEntity: { "@type": "Person", name: author.name, url } },
+          {
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            url,
+            mainEntity: {
+              "@type": "Person",
+              name: author.name,
+              url,
+              ...(author.description ? { description: author.description } : {}),
+              ...(author.avatar?.source_url ? { image: author.avatar.source_url } : {}),
+            },
+          },
           breadcrumbSchema([
             { name: "หน้าแรก", url: SITE_URL },
             { name: author.name, url },
           ]),
         ]}
       />
-      <ArchiveHeader title={author.name} description={author.description || undefined} total={total} />
+      <AuthorHeader name={author.name} bio={author.description || undefined} avatar={author.avatar} total={total} />
 
       <section className="mx-auto max-w-[1400px] px-4 md:px-6 py-10 md:py-14">
         <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">

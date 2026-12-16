@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { NotFoundBeacon } from "@/components/NotFoundBeacon";
 
 export default function NotFound() {
   return (
     <section className="mx-auto max-w-[720px] px-4 md:px-6 py-20 md:py-28 text-center">
+      <NotFoundBeacon />
       <p className="font-heading font-bold text-7xl md:text-8xl text-sprout">404</p>
       <h1 className="mt-4 font-heading font-bold text-3xl md:text-4xl leading-snug text-ink">ไม่พบหน้านี้</h1>
       <p className="mt-4 text-lg text-ink-2 leading-relaxed">
