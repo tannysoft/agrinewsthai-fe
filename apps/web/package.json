@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@agrinewsthai/shared": "workspace:*",
+    "@next/third-parties": "16.4.6",
     "@opennextjs/cloudflare": "^1.20.15",
     "next": "16.4.6",
     "qs-esm": "^8.0.2",

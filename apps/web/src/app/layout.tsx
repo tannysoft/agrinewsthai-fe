@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import { Google_Sans, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { Masthead } from "@/components/Masthead";
@@ -7,6 +8,9 @@ import { CookieNotice } from "@/components/CookieNotice";
 import { JsonLd } from "@/components/JsonLd";
 import { getCategories } from "@/lib/wp";
 import { organizationSchema, websiteSchema } from "@/lib/schema";
+
+/** Google tag from the WordPress site (Site Kit), so Analytics keeps the same property. */
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "GT-KT9B75C";
 
 const googleSans = Google_Sans({
   variable: "--font-google-sans",
@@ -92,6 +96,7 @@ export default async function RootLayout({
         <Colophon categories={categories} />
         <CookieNotice />
       </body>
+      {process.env.NODE_ENV === "production" && <GoogleAnalytics gaId={GA_ID} />}
     </html>
   );
 }

@@ -26,7 +26,8 @@ const RETRY = 15_000;
 
 let compiled: Compiled = { exact: new Map(), prefix: [], regex: [] };
 let loadedAt = 0;
-let loading: Promise<void> | null = null;
+/** When the current background refresh started (0 = none running). */
+let refreshingSince = 0;
 
 /** Same shape the CMS stores: decoded, leading slash, no trailing slash, lower case for matching. */
 export function normalizePath(pathname: string, search = ""): string {
@@ -90,14 +91,21 @@ async function load(): Promise<void> {
 }
 
 /**
- * Current rules. The first call on a fresh instance waits for them; later
- * stale calls refresh in the background (`background` keeps the instance alive).
+ * Current rules. A fresh instance waits for them; later stale calls refresh
+ * in the background. Workers can't share a promise between requests (one
+ * started by a request that has ended never settles), so every request awaits
+ * or hands to `background` only a load it started itself.
  */
 export async function rules(background: (p: Promise<unknown>) => void): Promise<Compiled> {
-  const stale = Date.now() - loadedAt > TTL;
-  if (stale && !loading) loading = load().finally(() => (loading = null));
-  if (loadedAt === 0 && loading) await loading;
-  else if (loading) background(loading);
+  if (loadedAt === 0) {
+    await load();
+    return compiled;
+  }
+  const now = Date.now();
+  if (now - loadedAt > TTL && now - refreshingSince > 5000) {
+    refreshingSince = now;
+    background(load().finally(() => (refreshingSince = 0)));
+  }
   return compiled;
 }
 
