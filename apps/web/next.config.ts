@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One canonical host: the apex and the old preview host go to www.
+      ...["agrinewsthai.com", "new.agrinewsthai.com"].map((value) => ({
+        source: "/:path*",
+        has: [{ type: "host" as const, value }],
+        destination: "https://www.agrinewsthai.com/:path*",
+        permanent: true,
+      })),
       // Old WordPress media URLs → the same files on the R2 media domain.
       {
         source: "/wp-content/uploads/:path*",

@@ -14,16 +14,7 @@ import { IMAGE_SIZES, RESIZABLE, sizeKey } from '@agrinewsthai/shared/image-size
  * Done ids: .migrate/sizes-done.txt; failures: .migrate/sizes-failed.tsv.
  */
 export async function generateSizes(opts: { workDir: string; concurrency: number; local: boolean; mediaUrl: string }) {
-  const dbFile = fs
-    .readdirSync(path.resolve(opts.workDir, '../.wrangler/state/v3/d1/miniflare-D1DatabaseObject'))
-    .filter((f) => f.endsWith('.sqlite') && f !== 'metadata.sqlite')
-    .map((f) => path.resolve(opts.workDir, '../.wrangler/state/v3/d1/miniflare-D1DatabaseObject', f))
-    .sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0]
-  const db = new DatabaseSync(dbFile, { readOnly: true })
-  const rows = db
-    .prepare('SELECT id, prefix, filename, mime_type AS mime FROM media WHERE filename IS NOT NULL ORDER BY id DESC')
-    .all() as { id: number; prefix: string | null; filename: string; mime: string | null }[]
-  db.close()
+  const rows = process.env.PAYLOAD_REMOTE === '1' ? remoteRows() : localRows(opts.workDir)
 
   const doneFile = path.join(opts.workDir, 'sizes-done.txt')
   const failFile = path.join(opts.workDir, 'sizes-failed.tsv')
@@ -74,4 +65,29 @@ export async function generateSizes(opts: { workDir: string; concurrency: number
   console.log(`sizes done: ${n} resized, ${failed} failed`)
   // Let the CMS hand out the new URLs (media.sizesReady).
   if (!opts.local) execSync('bash scripts/mark-sizes-ready.sh', { stdio: 'inherit', cwd: path.resolve(opts.workDir, '..') })
+}
+
+type Row = { id: number; prefix: string | null; filename: string; mime: string | null }
+
+function localRows(workDir: string): Row[] {
+  const dbFile = fs
+    .readdirSync(path.resolve(workDir, '../.wrangler/state/v3/d1/miniflare-D1DatabaseObject'))
+    .filter((f) => f.endsWith('.sqlite') && f !== 'metadata.sqlite')
+    .map((f) => path.resolve(workDir, '../.wrangler/state/v3/d1/miniflare-D1DatabaseObject', f))
+    .sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)[0]
+  const db = new DatabaseSync(dbFile, { readOnly: true })
+  const rows = db
+    .prepare('SELECT id, prefix, filename, mime_type AS mime FROM media WHERE filename IS NOT NULL ORDER BY id DESC')
+    .all() as Row[]
+  db.close()
+  return rows
+}
+
+/** PAYLOAD_REMOTE=1: images on the live D1 that have no resized copies yet. */
+function remoteRows(): Row[] {
+  const out = execSync(
+    `npx wrangler d1 execute agrinewsthai-cms --remote --json --command "SELECT id, prefix, filename, mime_type AS mime FROM media WHERE filename IS NOT NULL AND COALESCE(sizes_ready, 0) = 0 ORDER BY id DESC"`,
+    { maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+  )
+  return (JSON.parse(out) as { results: Row[] }[])[0].results
 }

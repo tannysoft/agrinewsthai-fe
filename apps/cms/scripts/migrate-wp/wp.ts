@@ -75,6 +75,9 @@ export class WordPress {
   async json<T>(path: string, params: Record<string, string | number | undefined> = {}) {
     const url = new URL(path.startsWith('http') ? path : `${this.api}${path}`)
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') url.searchParams.set(k, String(v))
+    // The site's REST API is cached at Cloudflare's edge for months; a unique
+    // query string makes sure the import reads current data.
+    url.searchParams.set('_cb', String(Date.now()))
     const res = await this.fetch(url.toString())
     if (!res.ok) throw new Error(`WordPress ${res.status}: ${url}`)
     return {

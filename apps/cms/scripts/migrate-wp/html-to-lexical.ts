@@ -20,6 +20,14 @@ export type MediaIndex = {
   byId: Map<number, MediaLite>
   /** "2026/11/file.jpg" → media id (the path under wp-content/uploads). */
   byPath: Map<string, number>
+  /** WordPress media id → CMS id, where the WordPress id was taken in the CMS. */
+  alias?: Map<number, number>
+}
+
+/** The CMS id for a WordPress media id, if that item is in the library. */
+export function mediaIdFor(wpId: number, media: MediaIndex): number | null {
+  const id = media.alias?.get(wpId) ?? wpId
+  return media.byId.has(id) ? id : null
 }
 
 type Special =
@@ -38,9 +46,11 @@ const UPLOADS_RE = /\/wp-content\/uploads\/(.+)$/
 export function resolveMediaId(img: Element, media: MediaIndex): number | null {
   const cls = img.getAttribute('class') ?? ''
   const m = cls.match(/wp-image-(\d+)/)
-  if (m && media.byId.has(+m[1])) return +m[1]
+  const byClass = m ? mediaIdFor(+m[1], media) : null
+  if (byClass) return byClass
   const dataId = Number(img.getAttribute('data-id') || img.getAttribute('data-attachment-id'))
-  if (dataId && media.byId.has(dataId)) return dataId
+  const byData = dataId ? mediaIdFor(dataId, media) : null
+  if (byData) return byData
   const src = img.getAttribute('data-orig-file') || img.getAttribute('src') || ''
   return resolveMediaUrl(src, media)
 }

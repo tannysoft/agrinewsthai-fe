@@ -25,7 +25,7 @@ import { getPayload, type Payload } from 'payload'
 import { editorConfigFactory } from '@payloadcms/richtext-lexical'
 import { sql } from '@payloadcms/db-d1-sqlite'
 import { WordPress, type WPMedia, type WPPost, type WPTerm, type WPUser } from './wp'
-import { htmlToLexical, resolveMediaUrl, type MediaIndex } from './html-to-lexical'
+import { htmlToLexical, mediaIdFor, resolveMediaUrl, type MediaIndex } from './html-to-lexical'
 import { cleanExcerpt, decodeEntities, decodeSlug, gmt, looksLikeRealName, stripHtml } from './text'
 import { copyFiles } from './files'
 import { generateSizes } from './sizes'
@@ -156,19 +156,35 @@ async function migrateCategories(payload: Payload, wp: WordPress) {
   }
 }
 
+/**
+ * WordPress tags whose slug was already taken by a tag created in the CMS
+ * (editors add tags there too): WordPress id → CMS id. Saved so a later
+ * posts-only run still maps them.
+ */
+const TAG_ALIAS_FILE = path.join(WORK_DIR, 'tag-alias.json')
+const tagAlias: Record<number, number> = fs.existsSync(TAG_ALIAS_FILE) ? JSON.parse(fs.readFileSync(TAG_ALIAS_FILE, 'utf8')) : {}
+
 async function migrateTags(payload: Payload, wp: WordPress) {
   const have = await existingIds(payload, 'tags')
   const key = 'tags'
   let n = 0
   for await (const { items, page, totalPages, total } of wp.pages<WPTerm>('/tags', { hide_empty: 'false' }, trackPages ? (state[key]?.page ?? 0) + 1 : 1)) {
     for (const t of items) {
-      if (have.has(t.id)) continue
+      if (have.has(t.id) || tagAlias[t.id]) continue
+      const slug = decodeSlug(t.slug)
+      const taken = await payload.find({ collection: 'tags', where: { slug: { equals: slug } }, limit: 1, depth: 0, select: {}, overrideAccess: true })
+      if (taken.docs[0]) {
+        tagAlias[t.id] = taken.docs[0].id as number
+        fs.writeFileSync(TAG_ALIAS_FILE, JSON.stringify(tagAlias, null, 2))
+        log(`tag ${t.id} "${slug}" → existing CMS tag ${tagAlias[t.id]}`)
+        continue
+      }
       await payload.db.create({
         collection: 'tags',
         data: {
           id: t.id,
           name: decodeEntities(t.name),
-          slug: decodeSlug(t.slug),
+          slug,
           description: t.description || null,
           postCount: t.count,
         },
@@ -209,8 +225,21 @@ function mediaData(m: WPMedia) {
   }
 }
 
+/**
+ * WordPress media whose id or file path was already used by an upload made in
+ * the CMS: WordPress id → CMS id. A WordPress item whose id is taken by a
+ * different file is stored at id + MEDIA_ID_OFFSET; one whose file is already
+ * in the library maps onto that record.
+ */
+const MEDIA_ALIAS_FILE = path.join(WORK_DIR, 'media-alias.json')
+const MEDIA_ID_OFFSET = 10_000_000
+const mediaAlias: Record<number, number> = fs.existsSync(MEDIA_ALIAS_FILE) ? JSON.parse(fs.readFileSync(MEDIA_ALIAS_FILE, 'utf8')) : {}
+const saveMediaAlias = () => fs.writeFileSync(MEDIA_ALIAS_FILE, JSON.stringify(mediaAlias, null, 2))
+
 async function migrateMedia(payload: Payload, wp: WordPress) {
   const have = await existingIds(payload, 'media')
+  const index = await loadMediaIndex(payload)
+  const pathOf = (m: { prefix?: string | null; filename: string }) => [m.prefix, m.filename].filter(Boolean).join('/')
   const key = 'media'
   let n = 0
   const params = {
@@ -219,12 +248,31 @@ async function migrateMedia(payload: Payload, wp: WordPress) {
   }
   for await (const { items, page, totalPages, total } of wp.pages<WPMedia>('/media', params, trackPages ? (state[key]?.page ?? 0) + 1 : 1)) {
     for (const m of items) {
-      if (have.has(m.id)) continue
+      if (mediaAlias[m.id]) continue
+      const data = mediaData(m)
+      const wpPath = pathOf(data)
+      const existing = index.byId.get(m.id) as (MediaLite & { prefix?: string | null; filename?: string }) | undefined
+      if (have.has(m.id) && (!existing?.filename || pathOf(existing as never) === wpPath)) continue
+      // The file is already in the library (uploaded in the CMS): reuse it.
+      const samePath = index.byPath.get(wpPath)
+      if (samePath && samePath !== m.id) {
+        mediaAlias[m.id] = samePath
+        saveMediaAlias()
+        log(`media ${m.id} ${wpPath} → existing ${samePath}`)
+        continue
+      }
+      // The id is taken by a different file: store this one at a free id.
+      const id = have.has(m.id) ? m.id + MEDIA_ID_OFFSET : m.id
       try {
-        await payload.db.create({ collection: 'media', data: mediaData(m) })
+        await payload.db.create({ collection: 'media', data: { ...data, id } })
+        if (id !== m.id) {
+          mediaAlias[m.id] = id
+          saveMediaAlias()
+          log(`media ${m.id} ${wpPath} → new id ${id} (id taken in the CMS)`)
+        }
         n++
       } catch (err) {
-        log(`media ${m.id} skipped: ${(err as Error).message.split('\n')[0]}`)
+        log(`media ${m.id} skipped: ${(err as Error).message.split('\n')[0]} — ${String((err as { cause?: unknown }).cause ?? '').slice(0, 200)}`)
       }
     }
     if (trackPages) {
@@ -256,7 +304,7 @@ async function loadMediaIndex(payload: Payload): Promise<MediaIndex> {
     page++
   }
   log(`media index: ${byId.size} items`)
-  return { byId, byPath }
+  return { byId, byPath, alias: new Map(Object.entries(mediaAlias).map(([k, v]) => [Number(k), v])) }
 }
 
 const normTitle = (t: string) => t.replace(/[“”„"]/g, '"').replace(/[‘’']/g, "'").replace(/\s+/g, ' ').trim()
@@ -304,7 +352,8 @@ async function rankMath(wp: WordPress, link: string, title: string) {
 const featuredCache = new Map<number, number | undefined>()
 async function resolveFeatured(wp: WordPress, id: number, media: MediaIndex): Promise<number | undefined> {
   if (!id) return undefined
-  if (media.byId.has(id)) return id
+  const known = mediaIdFor(id, media)
+  if (known) return known
   if (featuredCache.has(id)) return featuredCache.get(id)
   let found: number | undefined
   try {
@@ -316,6 +365,12 @@ async function resolveFeatured(wp: WordPress, id: number, media: MediaIndex): Pr
   featuredCache.set(id, found)
   return found
 }
+
+/**
+ * WordPress categories created after the first import that map onto an
+ * existing CMS category (WordPress added its own การค้า-การลงทุน desk).
+ */
+const CATEGORY_ALIAS: Record<number, number> = { 47132: 14, 47133: 14 }
 
 const WP_STATUS: Record<string, 'published' | 'draft'> = { publish: 'published', future: 'published', draft: 'draft', pending: 'draft', private: 'draft' }
 
@@ -353,7 +408,7 @@ async function migrateContent(
       const lookup = new Map<number, MediaLite>(mediaIds.map((id) => [id, media.byId.get(id)!]))
       const seo = await rankMath(wp, p.link, title)
       const featured = await resolveFeatured(wp, p.featured_media, media)
-      const categories = (p.categories ?? []).filter((c) => cats.has(c))
+      const categories = [...new Set((p.categories ?? []).map((c) => CATEGORY_ALIAS[c] ?? c))].filter((c) => cats.has(c))
       const primary = categories.find((c) => c !== 13) ?? categories[0]
       const excerpt = cleanExcerpt(p.excerpt?.raw || p.excerpt?.rendered || '')
       const data = {
@@ -369,7 +424,7 @@ async function migrateContent(
           ? {
               categories: categories.length ? categories : [1],
               primaryCategory: primary ?? 1,
-              tags: (p.tags ?? []).filter((t) => tags.has(t)),
+              tags: [...new Set((p.tags ?? []).map((t) => tagAlias[t] ?? t))].filter((t) => tags.has(t)),
               sticky: Boolean(p.sticky),
               format: p.format === 'video' || p.format === 'gallery' ? p.format : 'standard',
             }

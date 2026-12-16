@@ -10,16 +10,15 @@
   },
   "workers_dev": true,
   "observability": { "enabled": true },
-  // Preview of the new site. Cutover: replace with the live domains below.
-  "routes": [{ "pattern": "new.agrinewsthai.com", "custom_domain": true }],
-  // "routes": [
-  //   { "pattern": "www.agrinewsthai.com", "custom_domain": true },
-  //   { "pattern": "agrinewsthai.com", "custom_domain": true }
-  // ],
-  // workers.dev until cutover; then cms.agrinewsthai.com / www.agrinewsthai.com
+  // Live site. The apex and the old preview host (new.) redirect to www
+  // (next.config.ts redirects).
+  "routes": [
+    { "pattern": "www.agrinewsthai.com", "custom_domain": true },
+    { "pattern": "agrinewsthai.com", "custom_domain": true },
+    { "pattern": "new.agrinewsthai.com", "custom_domain": true }
+  ],
   "vars": {
     "CMS_SOURCE": "payload",
-    "SITE_NOINDEX": "1",
     "CMS_URL": "https://cms.agrinewsthai.com",
     "MEDIA_URL": "https://files.agrinewsthai.com"
   },
