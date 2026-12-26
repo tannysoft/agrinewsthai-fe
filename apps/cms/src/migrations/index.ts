@@ -3,6 +3,7 @@ import * as migration_20261102_182917_media_sizes_ready from './20261102_182917_
 import * as migration_20261102_184857_drop_wordpress_fields from './20261102_184857_drop_wordpress_fields';
 import * as migration_20261216_051000_posts_status_published_idx from './20261216_051000_posts_status_published_idx';
 import * as migration_20261216_051702_redirects_404_monitor from './20261216_051702_redirects_404_monitor';
+import * as migration_20261226_153213_cost_indexes from './20261226_153213_cost_indexes';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261216_051702_redirects_404_monitor.up,
     down: migration_20261216_051702_redirects_404_monitor.down,
-    name: '20261216_051702_redirects_404_monitor'
+    name: '20261216_051702_redirects_404_monitor',
+  },
+  {
+    up: migration_20261226_153213_cost_indexes.up,
+    down: migration_20261226_153213_cost_indexes.down,
+    name: '20261226_153213_cost_indexes'
   },
 ];

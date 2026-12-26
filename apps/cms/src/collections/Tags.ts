@@ -13,6 +13,8 @@ export const Tags: CollectionConfig = {
     group: 'เนื้อหา',
     listSearchableFields: ['name', 'slug'],
   },
+  // Tag lists (most-used first) and the tag sitemap: covers the whole ORDER BY.
+  indexes: [{ fields: ['postCount', 'createdAt'] }],
   access: {
     read: () => true,
     // Authors add tags while writing.

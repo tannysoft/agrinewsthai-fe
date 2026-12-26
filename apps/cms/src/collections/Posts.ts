@@ -26,6 +26,9 @@ export const Posts: CollectionConfig = {
         : `${WEB_URL}/news/${doc.id}`,
   },
   defaultSort: '-publishedAt',
+  // Story lists and sitemaps: published stories, newest first (published, then created).
+  // Covers the whole ORDER BY, so OFFSET pages need no sort of the full table.
+  indexes: [{ fields: ['_status', 'publishedAt', 'createdAt'] }],
   access: {
     read: publishedOrStaff,
     create: isStaff,
