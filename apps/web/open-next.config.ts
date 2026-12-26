@@ -11,7 +11,14 @@ import doQueue from "@opennextjs/cloudflare/overrides/queue/do-queue";
  * https://opennext.js.org/cloudflare/caching
  */
 export default defineCloudflareConfig({
-  incrementalCache: withRegionalCache(r2IncrementalCache, { mode: "long-lived" }),
+  incrementalCache: withRegionalCache(r2IncrementalCache, {
+    mode: "long-lived",
+    // The Next 16 default re-reads R2 in the background on *every* regional
+    // cache hit (~9 R2 reads per page view). Not needed: the tag cache (D1) is
+    // still checked on hits, so CMS revalidation still applies, and entries
+    // expire from the regional cache after their `revalidate` time.
+    shouldLazilyUpdateOnCacheHit: false,
+  }),
   tagCache: d1NextTagCache,
   queue: doQueue,
   enableCacheInterception: true,
