@@ -9,6 +9,11 @@ import {
 import { getTotalTagCount } from "@/lib/wp-count";
 
 export const revalidate = 3600;
+// No paths at build time: each one renders on its first visit and is then
+// cached (ISR) for `revalidate` seconds. Without this, every request renders.
+export function generateStaticParams() {
+  return [];
+}
 
 type MinTag = { slug: string };
 

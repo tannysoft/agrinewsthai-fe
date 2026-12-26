@@ -20,18 +20,36 @@ const nextConfig: NextConfig = {
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
   async rewrites() {
-    return [
-      // Rank Math-style paginated post sitemaps — /post-sitemap{N}.xml →
-      // internal route handler /api-sitemap/post/{N}
+    // /prices?type=…&group=… → a cacheable path; the public URL stays the same.
+    // (A page reading searchParams renders on every request.) Before files,
+    // or the /prices page itself would answer. Unknown types count as retail,
+    // like before; "_" is the type's first group.
+    const prices = [
       {
-        source: "/post-sitemap:num(\\d+).xml",
-        destination: "/api-sitemap/post/:num",
+        has: [
+          { type: "query" as const, key: "type", value: "(?<type>retail|wholesale)" },
+          { type: "query" as const, key: "group", value: "(?<group>.+)" },
+        ],
+        destination: "/prices/view/:type/:group",
       },
-      {
-        source: "/post_tag-sitemap:num(\\d+).xml",
-        destination: "/api-sitemap/post_tag/:num",
-      },
-    ];
+      { has: [{ type: "query" as const, key: "group", value: "(?<group>.+)" }], destination: "/prices/view/retail/:group" },
+      { has: [{ type: "query" as const, key: "type", value: "(?<type>wholesale)" }], destination: "/prices/view/:type/_" },
+    ].map((r) => ({ source: "/prices", ...r }));
+    return {
+      beforeFiles: prices,
+      afterFiles: [
+        // Rank Math-style paginated post sitemaps — /post-sitemap{N}.xml →
+        // internal route handler /api-sitemap/post/{N}
+        {
+          source: "/post-sitemap:num(\\d+).xml",
+          destination: "/api-sitemap/post/:num",
+        },
+        {
+          source: "/post_tag-sitemap:num(\\d+).xml",
+          destination: "/api-sitemap/post_tag/:num",
+        },
+      ],
+    };
   },
   async redirects() {
     return [

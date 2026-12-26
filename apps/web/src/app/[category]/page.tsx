@@ -14,6 +14,11 @@ import {
 } from "@/lib/schema";
 
 export const revalidate = 900;
+// No paths at build time: each one renders on its first visit and is then
+// cached (ISR) for `revalidate` seconds. Without this, every request renders.
+export function generateStaticParams() {
+  return [];
+}
 
 type Props = { params: Promise<{ category: string }> };
 

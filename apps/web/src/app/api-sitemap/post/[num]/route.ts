@@ -11,6 +11,11 @@ import {
 import { getTotalPostCount } from "@/lib/wp-count";
 
 export const revalidate = 1800;
+// No paths at build time: each one renders on its first visit and is then
+// cached (ISR) for `revalidate` seconds. Without this, every request renders.
+export function generateStaticParams() {
+  return [];
+}
 
 type MinPost = { id: number; modified: string; categories?: number[] };
 
