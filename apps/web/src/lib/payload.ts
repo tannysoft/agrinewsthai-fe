@@ -178,13 +178,38 @@ export function toWPPost(p: PPost): CMSPost {
 // ---------- queries ----------
 
 /**
- * "Now" rounded *up* to 5 minutes: keeps fetch URLs cacheable, and a story
- * published a moment ago is included right away (the CMS revalidates on
- * publish). Scheduled stories may appear up to 5 minutes early.
+ * Hides scheduled stories (published, with a future publishedAt) without
+ * putting the clock in the query: a time in the URL gave every list a new
+ * fetch-cache key every few minutes (a CMS query and an R2 write each time).
+ *
+ * The filter is "before the next scheduled story", so a list's URL only
+ * changes when a scheduled story comes due, and with nothing scheduled there
+ * is no filter at all. The schedule itself is one small query, cached until
+ * the next story save; its URL changes once a day.
  */
-function publishedNow(): Where {
-  const t = Math.ceil(Date.now() / 300_000) * 300_000;
-  return { publishedAt: { less_than_equal: new Date(t).toISOString() } };
+async function publishedNow(): Promise<Where | null> {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const res = await cms<FindResult<{ publishedAt?: string | null }>>(
+    "/posts",
+    {
+      where: { publishedAt: { greater_than: today.toISOString() } },
+      sort: "-publishedAt",
+      limit: 100,
+      pagination: false,
+      depth: 0,
+      select: { publishedAt: true },
+    },
+    ["posts"]
+  ).catch(() => null);
+  const now = Date.now();
+  const next = (res?.docs ?? [])
+    .map((d) => (d.publishedAt ? Date.parse(d.publishedAt) : NaN))
+    .filter((t) => t > now)
+    .reduce((a, b) => Math.min(a, b), Infinity);
+  // Schedule unknown (CMS error): fall back to the clock, to the minute.
+  if (!res) return { publishedAt: { less_than_equal: new Date(Math.ceil(now / 60_000) * 60_000).toISOString() } };
+  return Number.isFinite(next) ? { publishedAt: { less_than: new Date(next).toISOString() } } : null;
 }
 
 const SORT: Record<string, string> = { date: "publishedAt", modified: "updatedAt", title: "title", relevance: "publishedAt" };
@@ -219,7 +244,8 @@ export type PostQuery = {
 };
 
 export async function findPosts(q: PostQuery) {
-  const and: Where[] = [publishedNow()];
+  const published = await publishedNow();
+  const and: Where[] = published ? [published] : [];
   const list = (v?: number | number[]) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   if (list(q.categories).length) and.push({ categories: { in: list(q.categories) } });
   // Exclusion on a has-many field matches posts with *any other* category, so
@@ -316,7 +342,7 @@ export async function findPostById(id: number): Promise<CMSPost | null> {
   const res = await cms<FindResult<PPost>>(
     "/posts",
     {
-      where: { and: [{ id: { equals: id } }, publishedNow()] },
+      where: { and: [{ id: { equals: id } }, ...[await publishedNow()].filter((w) => w !== null)] },
       limit: 1,
       depth: 1,
       select: { ...LIST_SELECT, contentHtml: true, meta: true },
@@ -348,7 +374,7 @@ export async function findPostBySlug(slug: string): Promise<CMSPost | null> {
   const res = await cms<FindResult<PPost>>(
     "/posts",
     {
-      where: { and: [{ slug: { equals: safeDecode(slug) } }, publishedNow()] },
+      where: { and: [{ slug: { equals: safeDecode(slug) } }, ...[await publishedNow()].filter((w) => w !== null)] },
       limit: 1,
       depth: 1,
       select: { ...LIST_SELECT, contentHtml: true, meta: true },
