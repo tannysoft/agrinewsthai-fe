@@ -291,7 +291,7 @@ export async function findPosts(q: PostQuery) {
   // [offset, offset + perPage) — never one big page: the CMS caps queries
   // filtered by a relation at 100 rows (D1's bound-parameter limit).
   let docs: PPost[];
-  const counting = q.total === "count" ? countList(and, tags) : null;
+  const counting = q.total === "count" ? countList(and) : null;
   if (q.offset) {
     const first = Math.floor(q.offset / perPage) + 1;
     const skip = q.offset % perPage;
@@ -308,9 +308,15 @@ export async function findPosts(q: PostQuery) {
   };
 }
 
+/** Cache tag of story counts: time-based only (the CMS never sends it). */
+const COUNT_TAG = "post-counts";
+
 /** Number of stories matching a list's filter; one cached count per list, whatever page is asked for. */
-async function countList(and: Where[], tags: string[]): Promise<number> {
-  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and } }, tags);
+async function countList(and: Where[]): Promise<number> {
+  // Not tagged "posts": every story save would clear every list's count, and
+  // each recount reads ~180k rows. Page numbers may lag a new story by up to
+  // 15 minutes.
+  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and } }, [COUNT_TAG]);
   return res?.totalDocs ?? 0;
 }
 
@@ -391,7 +397,8 @@ export async function findPostBySlug(slug: string): Promise<CMSPost | null> {
  * stays stable; counts only sort and hide empty categories.
  */
 export async function countPosts(where: Where = {}) {
-  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and: [{ _status: { equals: "published" } }, where] } }, ["posts"], 3600);
+  // Hourly, not on every story save (see countList).
+  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and: [{ _status: { equals: "published" } }, where] } }, [COUNT_TAG], 3600);
   return res?.totalDocs ?? 0;
 }
 
@@ -464,11 +471,14 @@ export async function findTags(q: { perPage?: number; page?: number; offset?: nu
   const page = q.offset ? Math.floor(q.offset / perPage) + 1 : (q.page ?? 1);
   const res = await cms<FindResult<PTerm>>(
     "/tags",
-    { where: { and }, limit: perPage, page, depth: 0, sort: `${dir === "desc" ? "-" : ""}${field}`, select: { name: true, slug: true, description: true, postCount: true } },
+    // pagination:false skips the COUNT of all ~44k used tags on every call;
+    // no caller reads the total (the tag sitemap counts once via countTags).
+    { where: { and }, limit: perPage, page, pagination: false, depth: 0, sort: `${dir === "desc" ? "-" : ""}${field}`, select: { name: true, slug: true, description: true, postCount: true } },
     ["tags"],
     3600
   );
-  return { data: (res?.docs ?? []).map(toTag), total: res?.totalDocs ?? 0, totalPages: res?.totalPages ?? 0 };
+  const data = (res?.docs ?? []).map(toTag);
+  return { data, total: data.length, totalPages: data.length ? 1 : 0 };
 }
 
 export async function findTagBySlug(slug: string): Promise<WPTag | null> {

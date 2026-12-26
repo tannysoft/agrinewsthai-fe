@@ -8,7 +8,7 @@ import {
 } from "@/lib/sitemap-xml";
 import { getTotalTagCount } from "@/lib/wp-count";
 
-export const revalidate = 3600;
+export const revalidate = 86400; // tags change slowly; each page is a large offset read
 // No paths at build time: each one renders on its first visit and is then
 // cached (ISR) for `revalidate` seconds. Without this, every request renders.
 export function generateStaticParams() {
