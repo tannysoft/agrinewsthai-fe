@@ -7,9 +7,12 @@ import { isDraftSave } from './draft-save'
  * onto its fetch cache (see apps/web/src/app/api/revalidate/route.ts).
  * Skipped during bulk imports (`context.disableRevalidate`).
  */
-async function notify(tags: string[], req: { payload: { logger: { warn: (m: string) => void } } }) {
+export async function notify(
+  tags: string[],
+  req: { payload: { logger: { warn: (m: string) => void } } },
+): Promise<boolean> {
   const secret = process.env.REVALIDATE_SECRET
-  if (!secret || !tags.length) return
+  if (!secret || !tags.length) return false
   try {
     const res = await fetch(`${WEB_URL}/api/revalidate`, {
       method: 'POST',
@@ -17,10 +20,15 @@ async function notify(tags: string[], req: { payload: { logger: { warn: (m: stri
       body: JSON.stringify({ tags }),
     })
     if (!res.ok) req.payload.logger.warn(`revalidate ${res.status}: ${tags.join(',')}`)
+    return res.ok
   } catch (err) {
     req.payload.logger.warn(`revalidate failed: ${(err as Error).message}`)
+    return false
   }
 }
+
+/** Website tag on every CMS fetch (apps/web/src/lib/payload.ts): clears all CMS content at once. */
+export const ALL_CMS_TAG = 'cms'
 
 /** Ids of a relationship value: an id, a populated doc, or a list of either. */
 const ids = (v: unknown): (string | number)[] =>
@@ -36,7 +44,7 @@ const isFuture = (iso: unknown) => typeof iso === 'string' && Date.parse(iso) > 
  * and the unfiltered lists ("posts": home, feeds, sitemaps) — not every page
  * on the site. "schedule" is added when it is (or was) scheduled for later.
  */
-const tagsFor = (collection: string, doc: Record<string, unknown>): string[] => {
+export const tagsFor = (collection: string, doc: Record<string, unknown>): string[] => {
   const id = doc.id
   switch (collection) {
     case 'posts':
@@ -67,7 +75,8 @@ export const revalidateAfterChange =
     if (doc._status === 'draft' && previousDoc?._status !== 'published') return doc
     const tags = new Set(tagsFor(collection, doc))
     // The old slug, categories, tags, author or schedule: lists it has left.
-    if (previousDoc) tagsFor(collection, previousDoc).forEach((t) => tags.add(t))
+    // previousDoc is an empty object on create.
+    if (previousDoc?.id) tagsFor(collection, previousDoc).forEach((t) => tags.add(t))
     await notify([...tags], req)
     return doc
   }
