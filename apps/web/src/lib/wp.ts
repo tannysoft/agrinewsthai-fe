@@ -221,7 +221,7 @@ export type WPTag = {
   count: number;
 };
 
-export async function getTags(params: { perPage?: number; page?: number; offset?: number; search?: string; orderby?: "count" | "name"; order?: "asc" | "desc" } = {}) {
+export async function getTags(params: { perPage?: number; page?: number; offset?: number; search?: string; orderby?: "count" | "name"; order?: "asc" | "desc"; /** Only tags with at least this many stories (CMS only). */ minCount?: number } = {}) {
   if (USE_PAYLOAD) return cms.findTags(params);
   return wpFetch<WPTag[]>(
     "/tags",
@@ -331,6 +331,23 @@ export function stripHtml(html: string): string {
  * "[…]", and collapses &nbsp; and whitespace.
  */
 export function getExcerpt(post: WPPost, max = 200): string {
+  return cleanExcerpt(post, max) || bodyExcerpt(post, max);
+}
+
+/**
+ * Opening text of the story, for stories saved without an excerpt (WordPress
+ * wrote one by itself, the CMS doesn't). Empty in lists, which carry no body.
+ */
+function bodyExcerpt(post: WPPost, max: number): string {
+  const text = stripHtml(
+    (post.content?.rendered ?? "")
+      .replace(/<(script|style|figure|table|iframe|blockquote|h[1-6])\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, " ")
+  );
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+function cleanExcerpt(post: WPPost, max: number): string {
   // Some WordPress excerpts were cut mid-entity ("…&#8", "&nbs"): drop the stub.
   const raw = (post.excerpt?.rendered ?? "").replace(/&(?:amp;)?#?[a-z0-9]{0,8}(?=\s*(?:\[…\]|\[&hellip;\]|…|<\/p>|$))/gi, "");
   const text = stripHtml(raw)
