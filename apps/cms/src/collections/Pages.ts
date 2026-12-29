@@ -3,6 +3,7 @@ import { isEditorOrAdmin, publishedOrStaff } from '../access'
 import { articleEditor } from '../lib/editor'
 import { slugFrom } from '../lib/slug'
 import { renderContentHtml } from '../hooks/content-html'
+import { rememberLiveDoc } from '../hooks/live-doc'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 import { clearDocCache } from '../endpoints/clear-cache'
 
@@ -28,7 +29,7 @@ export const Pages: CollectionConfig = {
   versions: { drafts: true, maxPerDoc: 25 },
   endpoints: [clearDocCache('pages')],
   hooks: {
-    beforeChange: [renderContentHtml],
+    beforeChange: [rememberLiveDoc, renderContentHtml],
     afterChange: [revalidateAfterChange('pages')],
     afterDelete: [revalidateAfterDelete('pages')],
   },

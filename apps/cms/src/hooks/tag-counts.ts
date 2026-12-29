@@ -1,4 +1,5 @@
 import { isDraftSave } from './draft-save'
+import { liveDocBefore } from './live-doc'
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, Payload, PayloadRequest } from 'payload'
 
 const ids = (v: unknown): number[] =>
@@ -32,11 +33,12 @@ export async function recountTags(payload: Payload, tagIds: number[], req?: Payl
 
 export const updateTagCounts: CollectionAfterChangeHook = async ({ doc, previousDoc, req, context }) => {
   if (context.disableTagCounts || isDraftSave(req)) return doc
+  const live = liveDocBefore(req, 'posts', doc.id, previousDoc)
   // Draft autosaves of an unpublished story never change public counts.
-  if (doc._status !== 'published' && previousDoc?._status !== 'published') return doc
-  const before = ids(previousDoc?.tags)
+  if (doc._status !== 'published' && live?._status !== 'published') return doc
+  const before = ids(live?.tags)
   const after = ids(doc.tags)
-  const statusChanged = previousDoc?._status !== doc._status
+  const statusChanged = live?._status !== doc._status
   const changed = statusChanged ? [...before, ...after] : [...before.filter((t) => !after.includes(t)), ...after.filter((t) => !before.includes(t))]
   if (changed.length) await recountTags(req.payload, changed, req)
   return doc

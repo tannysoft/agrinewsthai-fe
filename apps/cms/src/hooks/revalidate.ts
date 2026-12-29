@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'payload'
 import { WEB_URL } from '../lib/env'
 import { isDraftSave } from './draft-save'
+import { liveDocBefore } from './live-doc'
 
 /**
  * Tell the website which cached data changed. The website maps these tags
@@ -71,12 +72,13 @@ export const revalidateAfterChange =
   (collection: string): CollectionAfterChangeHook =>
   async ({ doc, previousDoc, req, context }) => {
     if (context.disableRevalidate || isDraftSave(req)) return doc
+    const before = liveDocBefore(req, collection, doc.id, previousDoc)
     // Nothing public changed: never published before or after this save.
-    if (doc._status === 'draft' && previousDoc?._status !== 'published') return doc
+    if (doc._status === 'draft' && before?._status !== 'published') return doc
     const tags = new Set(tagsFor(collection, doc))
     // The old slug, categories, tags, author or schedule: lists it has left.
-    // previousDoc is an empty object on create.
-    if (previousDoc?.id) tagsFor(collection, previousDoc).forEach((t) => tags.add(t))
+    // It is an empty object on create.
+    if (before?.id) tagsFor(collection, before).forEach((t) => tags.add(t))
     await notify([...tags], req)
     return doc
   }

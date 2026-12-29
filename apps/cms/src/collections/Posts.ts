@@ -6,6 +6,7 @@ import { WEB_URL } from '../lib/env'
 import { renderContentHtml } from '../hooks/content-html'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
 import { clearDocCache } from '../endpoints/clear-cache'
+import { rememberLiveDoc } from '../hooks/live-doc'
 import { updateTagCounts, updateTagCountsOnDelete } from '../hooks/tag-counts'
 
 /**
@@ -45,6 +46,7 @@ export const Posts: CollectionConfig = {
   endpoints: [clearDocCache('posts')],
   hooks: {
     beforeChange: [
+      rememberLiveDoc,
       renderContentHtml,
       ({ data, originalDoc, req, operation }) => {
         // Partial updates (bulk publish/edit, PATCH) don't resend every field:
