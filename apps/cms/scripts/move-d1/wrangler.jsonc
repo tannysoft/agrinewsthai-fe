@@ -1,0 +1,10 @@
+// Only for scripts/move-d1/copy.mjs (never deployed): both databases, remote.
+{
+  "name": "agrinewsthai-move-d1",
+  "account_id": "8a21a543bd0ac55148179deddb67ee1c",
+  "compatibility_date": "2026-10-01",
+  "d1_databases": [
+    { "binding": "SRC", "database_name": "agrinewsthai-cms", "database_id": "f4db2ee0-5971-43a1-8a76-54ceb64aca40", "remote": true },
+    { "binding": "DST", "database_name": "agrinewsthai-cms-sin2", "database_id": "79dd6166-2e48-48ca-9ac0-3976843b9d8f", "remote": true }
+  ]
+}
