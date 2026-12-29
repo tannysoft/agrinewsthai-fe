@@ -6,19 +6,27 @@ const ids = (v: unknown): number[] =>
 
 /** Recount published posts for the given tags. */
 export async function recountTags(payload: Payload, tagIds: number[], req?: PayloadRequest) {
-  for (const id of new Set(tagIds)) {
-    const { totalDocs } = await payload.count({
-      collection: 'posts',
-      where: { and: [{ tags: { contains: id } }, { _status: { equals: 'published' } }] },
-      req,
-    })
-    await payload.update({
-      collection: 'tags',
-      id,
-      data: { postCount: totalDocs },
-      context: { disableRevalidate: true },
-      req,
-    })
+  // The Local API merges `context` into the shared req. Put the original back,
+  // or disableRevalidate leaks into the story's own revalidate hook, which
+  // then never tells the website about the story.
+  const context = req?.context
+  try {
+    for (const id of new Set(tagIds)) {
+      const { totalDocs } = await payload.count({
+        collection: 'posts',
+        where: { and: [{ tags: { contains: id } }, { _status: { equals: 'published' } }] },
+        req,
+      })
+      await payload.update({
+        collection: 'tags',
+        id,
+        data: { postCount: totalDocs },
+        context: { disableRevalidate: true },
+        req,
+      })
+    }
+  } finally {
+    if (req && context) req.context = context
   }
 }
 
