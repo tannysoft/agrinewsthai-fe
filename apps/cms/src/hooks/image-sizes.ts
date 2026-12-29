@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook, FieldHook, Plugin } from 'payload'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
-import { IMAGE_SIZES, RESIZABLE, sizeKey } from '@agrinewsthai/shared/image-sizes'
+import { IMAGE_SIZES, RESIZABLE, copyURL, sizeKey } from '@agrinewsthai/shared/image-sizes'
 import { mediaFileURL } from '../lib/env'
 
 type MediaDoc = {
@@ -33,7 +33,7 @@ export const sizesAfterRead: FieldHook = ({ data }) => {
       const h = doc.width && doc.height ? Math.round((doc.height * w) / doc.width) : null
       const file = sizeKey(key, width)
       const slash = file.lastIndexOf('/')
-      return [name, { url: mediaFileURL(slash > 0 ? file.slice(0, slash) : null, file.slice(slash + 1)), width: w, height: h }]
+      return [name, { url: copyURL(mediaFileURL(slash > 0 ? file.slice(0, slash) : null, file.slice(slash + 1))), width: w, height: h }]
     }),
   )
 }

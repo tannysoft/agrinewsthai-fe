@@ -20,6 +20,13 @@ export type ImageSizeName = keyof typeof IMAGE_SIZES
 /** Formats we resize; anything else (GIF, SVG, PDF…) is served as the original. */
 export const RESIZABLE = /^image\/(jpeg|png|webp|avif)$/
 
+/**
+ * Public URL of a resized copy. The version skips answers cached before the
+ * copy existed: Cloudflare and browsers keep a 404 from the media domain for a
+ * year. Raise it if copies are ever remade under the same name.
+ */
+export const copyURL = (url: string) => `${url}${url.includes('?') ? '&' : '?'}v=2`
+
 export function sizeKey(key: string, width: number) {
   return `${key.replace(/\.[^./]+$/, '')}-${width}w.webp`
 }

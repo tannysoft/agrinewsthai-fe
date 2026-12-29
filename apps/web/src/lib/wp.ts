@@ -1,5 +1,5 @@
 import * as cms from "./payload";
-import { IMAGE_SIZES, RESIZABLE, sizeKey } from "@agrinewsthai/shared/image-sizes";
+import { IMAGE_SIZES, RESIZABLE, copyURL, sizeKey } from "@agrinewsthai/shared/image-sizes";
 
 export const WP_BASE = "https://www.agrinewsthai.com";
 export const WP_API = `${WP_BASE}/wp-json/wp/v2`;
@@ -413,7 +413,7 @@ function resizedSrc(img: string): string {
   const mime = /\.png$/i.test(key) ? "image/png" : /\.(jpe?g)$/i.test(key) ? "image/jpeg" : /\.webp$/i.test(key) ? "image/webp" : "";
   if (!RESIZABLE.test(mime)) return img.replace(src, original);
   // The resized WebP copies the CMS keeps next to every image (packages/shared/src/image-sizes.ts).
-  const copy = (w: number) => resolveMediaKey(sizeKey(key, w));
+  const copy = (w: number) => copyURL(resolveMediaKey(sizeKey(key, w)));
   const srcset = Object.values(IMAGE_SIZES).map((w) => `${copy(w)} ${w}w`).join(", ");
   // WebP copies for current browsers; the original JPG/PNG for the rest.
   const tag = img.replace(/\s(srcset|sizes)=(["']).*?\2/gi, "").replace(src, original);
