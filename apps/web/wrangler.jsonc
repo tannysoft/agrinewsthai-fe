@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agrinewsthai-web",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -38,5 +38,7 @@
     "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
-  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "agrinewsthai-web" }]
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "agrinewsthai-web" }],
+  // Scheduled stories coming due (worker.ts).
+  "triggers": { "crons": ["*/15 * * * *"] }
 }
