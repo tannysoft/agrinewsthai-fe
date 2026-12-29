@@ -5,6 +5,7 @@ import { slugFrom } from '../lib/slug'
 import { WEB_URL } from '../lib/env'
 import { renderContentHtml } from '../hooks/content-html'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { clearDocCache } from '../endpoints/clear-cache'
 import { updateTagCounts, updateTagCountsOnDelete } from '../hooks/tag-counts'
 
 /**
@@ -16,6 +17,7 @@ export const Posts: CollectionConfig = {
   labels: { singular: 'ข่าว / บทความ', plural: 'ข่าว / บทความ' },
   admin: {
     useAsTitle: 'title',
+    components: { edit: { beforeDocumentControls: ['/components/admin/ClearCache#ClearCacheButton'] } },
     defaultColumns: ['featuredImage', 'title', 'primaryCategory', 'author', 'publishedAt', '_status'],
     group: 'เนื้อหา',
     listSearchableFields: ['title', 'slug'],
@@ -40,6 +42,7 @@ export const Posts: CollectionConfig = {
     drafts: { autosave: { interval: 3000, showSaveDraftButton: true } },
     maxPerDoc: 25,
   },
+  endpoints: [clearDocCache('posts')],
   hooks: {
     beforeChange: [
       renderContentHtml,

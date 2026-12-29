@@ -4,6 +4,7 @@ import { articleEditor } from '../lib/editor'
 import { slugFrom } from '../lib/slug'
 import { renderContentHtml } from '../hooks/content-html'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { clearDocCache } from '../endpoints/clear-cache'
 
 /**
  * Static pages (WordPress `page`), e.g. privacy policy. A page with the slug
@@ -14,6 +15,7 @@ export const Pages: CollectionConfig = {
   labels: { singular: 'หน้า', plural: 'หน้า' },
   admin: {
     useAsTitle: 'title',
+    components: { edit: { beforeDocumentControls: ['/components/admin/ClearCache#ClearCacheButton'] } },
     defaultColumns: ['title', 'slug', 'updatedAt', '_status'],
     group: 'เนื้อหา',
   },
@@ -24,6 +26,7 @@ export const Pages: CollectionConfig = {
     delete: isEditorOrAdmin,
   },
   versions: { drafts: true, maxPerDoc: 25 },
+  endpoints: [clearDocCache('pages')],
   hooks: {
     beforeChange: [renderContentHtml],
     afterChange: [revalidateAfterChange('pages')],

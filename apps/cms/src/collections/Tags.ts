@@ -2,12 +2,14 @@ import type { CollectionConfig } from 'payload'
 import { isStaff, isEditorOrAdmin } from '../access'
 import { slugFrom } from '../lib/slug'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { clearDocCache } from '../endpoints/clear-cache'
 
 /** WordPress `post_tag`. Page: /tag/{slug}. */
 export const Tags: CollectionConfig = {
   slug: 'tags',
   labels: { singular: 'แท็ก', plural: 'แท็ก' },
   admin: {
+    components: { edit: { beforeDocumentControls: ['/components/admin/ClearCache#ClearCacheButton'] } },
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug', 'postCount'],
     group: 'เนื้อหา',
@@ -22,6 +24,7 @@ export const Tags: CollectionConfig = {
     update: isEditorOrAdmin,
     delete: isEditorOrAdmin,
   },
+  endpoints: [clearDocCache('tags')],
   hooks: {
     afterChange: [revalidateAfterChange('tags')],
     afterDelete: [revalidateAfterDelete('tags')],

@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { isEditorOrAdmin } from '../access'
 import { slugFrom } from '../lib/slug'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { clearDocCache } from '../endpoints/clear-cache'
 
 /** WordPress `category`. The slug is the URL: /{slug} and /{slug}/{postId}. */
 export const Categories: CollectionConfig = {
@@ -9,6 +10,7 @@ export const Categories: CollectionConfig = {
   labels: { singular: 'หมวดหมู่', plural: 'หมวดหมู่' },
   admin: {
     useAsTitle: 'name',
+    components: { edit: { beforeDocumentControls: ['/components/admin/ClearCache#ClearCacheButton'] } },
     defaultColumns: ['name', 'slug', 'order', 'showInMenu'],
     group: 'เนื้อหา',
   },
@@ -19,6 +21,7 @@ export const Categories: CollectionConfig = {
     update: isEditorOrAdmin,
     delete: isEditorOrAdmin,
   },
+  endpoints: [clearDocCache('categories')],
   hooks: {
     afterChange: [revalidateAfterChange('categories')],
     afterDelete: [revalidateAfterDelete('categories')],

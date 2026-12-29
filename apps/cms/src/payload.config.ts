@@ -21,6 +21,7 @@ import { NotFoundLogs } from './collections/NotFoundLogs'
 import { articleEditor } from './lib/editor'
 import { mediaFileURL, MEDIA_URL, WEB_URL } from './lib/env'
 import { cloudflareEmailAdapter } from './lib/email'
+import { clearAllCache } from './endpoints/clear-cache'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -72,6 +73,7 @@ export default buildConfig({
     user: Users.slug,
     meta: { titleSuffix: ' — เรื่องเล่าข่าวเกษตร CMS' },
     importMap: { baseDir: path.resolve(dirname) },
+    components: { beforeDashboard: ['/components/admin/ClearCache#ClearAllCache'] },
   },
   i18n: {
     supportedLanguages: { th, en },
@@ -89,6 +91,7 @@ export default buildConfig({
   db: sqliteD1Adapter({ binding: cloudflare.env.D1, allowIDOnCreate: true, push: false }),
   logger: isProduction ? cloudflareLogger : undefined,
   graphQL: { disable: true },
+  endpoints: [clearAllCache],
   plugins: [
     r2Storage({
       bucket: cloudflare.env.R2 as never,
