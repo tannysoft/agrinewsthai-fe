@@ -73,6 +73,12 @@ const nextConfig: NextConfig = {
         destination: "/news/:id",
         permanent: true,
       },
+      // WordPress feeds and variants of a story, tag or author: the page itself.
+      // (Category feeds, /{category}/feed, still exist.)
+      { source: "/:type(tag|author)/:slug/:extra(feed|embed|amp)", destination: "/:type/:slug", permanent: true },
+      { source: "/:category/:id(\\d+)/:extra(feed|embed|amp)", destination: "/:category/:id", permanent: true },
+      { source: "/category/:slug/feed", destination: "/:slug/feed", permanent: true },
+      { source: "/comments/feed", destination: "/feed", permanent: true },
       // WordPress home pagination.
       { source: "/page/:num(\\d+)", destination: "/news/page/:num", permanent: true },
       // Old duplicate of พืชเศรษฐกิจ (SEO audit, Oct 2026) — must precede the generic /category rule.
