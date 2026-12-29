@@ -27,7 +27,7 @@ export function PostCard({
   priority?: boolean;
   showCategory?: boolean;
 }) {
-  const img = getFeaturedImage(post, variant === "feature" ? "large" : "medium_large");
+  const img = getFeaturedImage(post, variant === "feature" ? "large" : variant === "compact" ? "medium" : "medium_large");
   const category = showCategory ? getPrimaryCategory(post) : null;
   const title = stripHtml(post.title.rendered);
   const excerpt = getExcerpt(post);

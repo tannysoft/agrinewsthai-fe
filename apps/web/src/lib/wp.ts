@@ -475,7 +475,8 @@ export function getMediaImage(
 
   const target = TARGET_WIDTH[size];
   const pick = copies.find((c) => c.width >= target) ?? copies[copies.length - 1];
-  const srcSet = copies.map((c) => `${c.source_url} ${c.width}w`).join(", ");
+  // Small slots (up to ~130 px wide) only ever need the smallest copy, also on 3x screens.
+  const srcSet = (size === "medium" ? [pick] : copies).map((c) => `${c.source_url} ${c.width}w`).join(", ");
   // CMS copies are WebP; keep the original as the fallback <img src>.
   if (copies.every((c) => /\.webp(\?|$)/i.test(c.source_url)))
     return { src: original.source_url, srcSet, webp: true, width: pick.width, height: pick.height, alt };
