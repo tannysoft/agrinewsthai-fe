@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DB=agrinewsthai-cms
+DB=agrinewsthai-cms-sin2
 OUT=.migrate/cms-export.sql
 mkdir -p .migrate
 

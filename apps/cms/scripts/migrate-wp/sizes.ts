@@ -86,7 +86,7 @@ function localRows(workDir: string): Row[] {
 /** PAYLOAD_REMOTE=1: images on the live D1 that have no resized copies yet. */
 function remoteRows(): Row[] {
   const out = execSync(
-    `npx wrangler d1 execute agrinewsthai-cms --remote --json --command "SELECT id, prefix, filename, mime_type AS mime FROM media WHERE filename IS NOT NULL AND COALESCE(sizes_ready, 0) = 0 ORDER BY id DESC"`,
+    `npx wrangler d1 execute agrinewsthai-cms-sin2 --remote --json --command "SELECT id, prefix, filename, mime_type AS mime FROM media WHERE filename IS NOT NULL AND COALESCE(sizes_ready, 0) = 0 ORDER BY id DESC"`,
     { maxBuffer: 1 << 30, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
   )
   return (JSON.parse(out) as { results: Row[] }[])[0].results
