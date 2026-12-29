@@ -25,7 +25,7 @@ import { PostCard } from "@/components/PostCard";
 import { JsonLd } from "@/components/JsonLd";
 import { SITE_URL, breadcrumbSchema } from "@/lib/schema";
 
-export const revalidate = 900;
+export const revalidate = 3600; // hourly: the crop price box (a few topic pages only)
 export const dynamicParams = false;
 
 export function generateStaticParams() {

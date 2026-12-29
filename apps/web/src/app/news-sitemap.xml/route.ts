@@ -2,8 +2,8 @@ import { getPosts, stripHtml } from "@/lib/wp";
 import { SITE_ORIGIN, categorySlugMap, postPath } from "@/lib/sitemap-xml";
 import { SITE_NAME } from "@/lib/schema";
 
-// Google News reads this often; keep it fresh.
-export const revalidate = 900;
+// Story saves clear it at once; hourly so the 48-hour window keeps moving.
+export const revalidate = 3600;
 
 type NewsPost = { id: number; date_gmt: string; title: { rendered: string }; categories?: number[] };
 

@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "รวมแท็กและคำสำคัญจากเรื่องเล่าข่าวเกษตร — สำรวจบทความตามหัวข้อที่คุณสนใจ",
 };
 
-export const revalidate = 1800;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 
 export default async function TagsIndexPage() {
   const { data: tags } = await getTags({ perPage: 100, orderby: "count", order: "desc" });

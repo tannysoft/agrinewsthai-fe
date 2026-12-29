@@ -78,7 +78,23 @@ const POPULATE = {
   users: { name: true, slug: true },
 };
 
-async function cms<T>(path: string, query: Record<string, unknown>, tags: string[], revalidate = 900): Promise<T | null> {
+/**
+ * Cache tags. Pages stay cached until the CMS clears one of their tags
+ * (apps/cms/src/hooks/revalidate.ts), so the time limits below are only a
+ * daily safety net. A short limit on any one fetch would make its whole page
+ * re-render (and rewrite its cache) that often.
+ */
+export const DAY = 86400;
+/** Story lists with no category, tag or author filter (home, feeds, sitemaps). */
+const ALL_POSTS_TAG = "posts";
+/** Cleared when a story is scheduled, rescheduled or comes due (cron in worker.ts). */
+export const SCHEDULE_TAG = "schedule";
+/** Boxes beside a story (latest, related): refreshed daily, not on every story save. */
+const SIDEBAR_TAG = "posts-sidebar";
+/** Tag lists and the tag sitemap: refreshed daily (new tags are created all the time). */
+const TAG_LISTS_TAG = "tag-lists";
+
+async function cms<T>(path: string, query: Record<string, unknown>, tags: string[], revalidate = DAY): Promise<T | null> {
   const qs = stringify(query, { addQueryPrefix: true, encode: true });
   const url = `${CMS_URL}/api${path}${qs}`;
   // Under load (builds, heavy full-text LIKE) a request can drop or 5xx: retry twice.
@@ -185,7 +201,7 @@ export function toWPPost(p: PPost): CMSPost {
  * The filter is "before the next scheduled story", so a list's URL only
  * changes when a scheduled story comes due, and with nothing scheduled there
  * is no filter at all. The schedule itself is one small query, cached until
- * the next story save; its URL changes once a day.
+ * the CMS or the cron clears SCHEDULE_TAG; its URL changes once a day.
  */
 async function publishedNow(): Promise<Where | null> {
   const today = new Date();
@@ -200,7 +216,7 @@ async function publishedNow(): Promise<Where | null> {
       depth: 0,
       select: { publishedAt: true },
     },
-    ["posts"]
+    [SCHEDULE_TAG]
   ).catch(() => null);
   const now = Date.now();
   const next = (res?.docs ?? [])
@@ -241,17 +257,46 @@ export type PostQuery = {
    * ~200k rows, and crawlers once overloaded D1 with them.
    */
   total?: "count" | number;
+  /**
+   * A box beside another page (latest, related): one shared copy per query,
+   * refreshed daily rather than on every story save, so caching a story page
+   * doesn't depend on the rest of the site. Page 1 only; ignores `exclude`
+   * and `total` (callers drop the current story themselves).
+   */
+  sidebar?: boolean;
 };
 
+const list = (v?: number | number[]) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+
+/**
+ * Cache tags of a list: the CMS clears cat-posts-{id}, tag-posts-{id} and
+ * author-posts-{id} for the categories, tags and author of a saved story, so a
+ * save only re-renders the lists that story is in. Lists without one of those
+ * filters use "posts".
+ */
+function listTags(q: PostQuery): string[] {
+  if (q.sidebar) return [SIDEBAR_TAG];
+  const tags = [
+    ...list(q.categories).map((id) => `cat-posts-${id}`),
+    ...(q.tagId ? [`tag-posts-${q.tagId}`] : []),
+    ...(q.authorId ? [`author-posts-${q.authorId}`] : []),
+  ];
+  return tags.length ? tags : [ALL_POSTS_TAG];
+}
+
+/** Scheduled stories a sidebar may fetch before they are due (it filters them in code). */
+const SIDEBAR_SLACK = 10;
+const isDue = (p: { publishedAt?: string | null }, now = Date.now()) => !p.publishedAt || Date.parse(p.publishedAt) <= now;
+
 export async function findPosts(q: PostQuery) {
-  const published = await publishedNow();
+  // Sidebars skip the schedule lookup (and its tag) and drop future stories in code.
+  const published = q.sidebar ? null : await publishedNow();
   const and: Where[] = published ? [published] : [];
-  const list = (v?: number | number[]) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
   if (list(q.categories).length) and.push({ categories: { in: list(q.categories) } });
   // Exclusion on a has-many field matches posts with *any other* category, so
   // exclude by the (single) primary category instead.
   if (q.categoriesExclude?.length) and.push({ primaryCategory: { not_in: q.categoriesExclude } });
-  if (list(q.exclude).length) and.push({ id: { not_in: list(q.exclude) } });
+  if (!q.sidebar && list(q.exclude).length) and.push({ id: { not_in: list(q.exclude) } });
   if (q.include?.length) and.push({ id: { in: q.include } });
   if (q.slug) and.push({ slug: { equals: safeDecode(q.slug) } });
   if (q.tagId) and.push({ tags: { in: [q.tagId] } });
@@ -270,13 +315,13 @@ export async function findPosts(q: PostQuery) {
 
   const perPage = q.perPage ?? 10;
   const sort = `${q.order === "asc" ? "" : "-"}${SORT[q.orderby ?? "date"]}`;
-  const tags = q.tagId ? ["posts", `tag-posts-${q.tagId}`] : ["posts"];
+  const tags = listTags(q);
   const fetchPage = (page: number) =>
     cms<FindResult<PPost>>(
       "/posts",
       {
         where: { and },
-        limit: perPage,
+        limit: q.sidebar ? perPage + SIDEBAR_SLACK : perPage,
         page,
         pagination: false,
         sort,
@@ -291,8 +336,11 @@ export async function findPosts(q: PostQuery) {
   // [offset, offset + perPage) — never one big page: the CMS caps queries
   // filtered by a relation at 100 rows (D1's bound-parameter limit).
   let docs: PPost[];
-  const counting = q.total === "count" ? countList(and) : null;
-  if (q.offset) {
+  const counting = q.total === "count" && !q.sidebar ? countList(and, tags) : null;
+  if (q.sidebar) {
+    const now = Date.now();
+    docs = ((await fetchPage(1))?.docs ?? []).filter((d) => isDue(d, now)).slice(0, perPage);
+  } else if (q.offset) {
     const first = Math.floor(q.offset / perPage) + 1;
     const skip = q.offset % perPage;
     const pages = await Promise.all(skip ? [fetchPage(first), fetchPage(first + 1)] : [fetchPage(first)]);
@@ -308,15 +356,16 @@ export async function findPosts(q: PostQuery) {
   };
 }
 
-/** Cache tag of story counts: time-based only (the CMS never sends it). */
+/** Cache tag of category counts (menu order): time-based only (the CMS never sends it). */
 const COUNT_TAG = "post-counts";
 
-/** Number of stories matching a list's filter; one cached count per list, whatever page is asked for. */
-async function countList(and: Where[]): Promise<number> {
-  // Not tagged "posts": every story save would clear every list's count, and
-  // each recount reads ~180k rows. Page numbers may lag a new story by up to
-  // 15 minutes.
-  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and } }, [COUNT_TAG]);
+/**
+ * Number of stories matching a list's filter; one cached count per list,
+ * whatever page is asked for. Shares the list's tags, so only a save in that
+ * category or by that author recounts it (each recount reads ~180k rows).
+ */
+async function countList(and: Where[], tags: string[]): Promise<number> {
+  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and } }, tags);
   return res?.totalDocs ?? 0;
 }
 
@@ -348,16 +397,18 @@ export async function findPostById(id: number): Promise<CMSPost | null> {
   const res = await cms<FindResult<PPost>>(
     "/posts",
     {
-      where: { and: [{ id: { equals: id } }, ...[await publishedNow()].filter((w) => w !== null)] },
+      where: { id: { equals: id } },
       limit: 1,
       depth: 1,
       select: { ...LIST_SELECT, contentHtml: true, meta: true },
       populate: POPULATE,
     },
-    ["posts", `post-${id}`]
+    // Only this story's tag: other stories' saves leave its page cached.
+    [`post-${id}`]
   ).catch(() => null);
   const doc = res?.docs[0];
-  return doc ? toWPPost(doc) : null;
+  // Scheduled and not yet due: 404 (not cached) until its time.
+  return doc && isDue(doc) ? toWPPost(doc) : null;
 }
 
 /**
@@ -380,16 +431,16 @@ export async function findPostBySlug(slug: string): Promise<CMSPost | null> {
   const res = await cms<FindResult<PPost>>(
     "/posts",
     {
-      where: { and: [{ slug: { equals: safeDecode(slug) } }, ...[await publishedNow()].filter((w) => w !== null)] },
+      where: { slug: { equals: safeDecode(slug) } },
       limit: 1,
       depth: 1,
       select: { ...LIST_SELECT, contentHtml: true, meta: true },
       populate: POPULATE,
     },
-    ["posts"]
+    [ALL_POSTS_TAG]
   );
   const doc = res?.docs[0];
-  return doc ? toWPPost(doc) : null;
+  return doc && isDue(doc) ? toWPPost(doc) : null;
 }
 
 /**
@@ -397,8 +448,8 @@ export async function findPostBySlug(slug: string): Promise<CMSPost | null> {
  * stays stable; counts only sort and hide empty categories.
  */
 export async function countPosts(where: Where = {}) {
-  // Hourly, not on every story save (see countList).
-  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and: [{ _status: { equals: "published" } }, where] } }, [COUNT_TAG], 3600);
+  // Daily, not on every story save: it only orders the category menu (on every page).
+  const res = await cms<{ totalDocs: number }>("/posts/count", { where: { and: [{ _status: { equals: "published" } }, where] } }, [COUNT_TAG]);
   return res?.totalDocs ?? 0;
 }
 
@@ -429,9 +480,7 @@ export async function findCategories(opts: { exclude?: number[] } = {}): Promise
   const res = await cms<FindResult<PTerm>>(
     "/categories",
     { pagination: false, depth: 0, sort: "order", where: opts.exclude?.length ? { id: { not_in: opts.exclude } } : {} },
-    ["categories"],
-    // Same window as the rest of the content; CMS saves clear it at once.
-    900
+    ["categories"]
   );
   const docs = res?.docs ?? [];
   const counts = await Promise.all(docs.map((c) => countPosts({ categories: { in: [c.id] } })));
@@ -452,8 +501,7 @@ export async function findCategoryBySlug(slug: string): Promise<WPCategory | nul
   const res = await cms<FindResult<PTerm>>(
     "/categories",
     { where: { slug: { equals: safeDecode(slug) } }, limit: 1, depth: 0 },
-    ["categories"],
-    3600
+    ["categories"]
   );
   const c = res?.docs[0];
   if (!c) return null;
@@ -474,8 +522,7 @@ export async function findTags(q: { perPage?: number; page?: number; offset?: nu
     // pagination:false skips the COUNT of all ~44k used tags on every call;
     // no caller reads the total (the tag sitemap counts once via countTags).
     { where: { and }, limit: perPage, page, pagination: false, depth: 0, sort: `${dir === "desc" ? "-" : ""}${field}`, select: { name: true, slug: true, description: true, postCount: true } },
-    ["tags"],
-    3600
+    [TAG_LISTS_TAG]
   );
   const data = (res?.docs ?? []).map(toTag);
   return { data, total: data.length, totalPages: data.length ? 1 : 0 };
@@ -483,17 +530,17 @@ export async function findTags(q: { perPage?: number; page?: number; offset?: nu
 
 export async function findTagBySlug(slug: string): Promise<WPTag | null> {
   const s = safeDecode(slug);
-  const res = await cms<FindResult<PTerm>>("/tags", { where: { slug: { equals: s } }, limit: 1, depth: 0 }, ["tags", `tag-${s}`], 3600);
+  const res = await cms<FindResult<PTerm>>("/tags", { where: { slug: { equals: s } }, limit: 1, depth: 0 }, [`tag-${s}`]);
   return res?.docs[0] ? toTag(res.docs[0]) : null;
 }
 
 export async function findTagByName(name: string): Promise<WPTag | null> {
-  const res = await cms<FindResult<PTerm>>("/tags", { where: { name: { equals: name } }, limit: 1, depth: 0 }, ["tags"], 3600);
+  const res = await cms<FindResult<PTerm>>("/tags", { where: { name: { equals: name } }, limit: 1, depth: 0 }, ["tags"]);
   return res?.docs[0] ? toTag(res.docs[0]) : null;
 }
 
 export async function countTags() {
-  const res = await cms<{ totalDocs: number }>("/tags/count", { where: { postCount: { greater_than: 0 } } }, ["tags"], 3600);
+  const res = await cms<{ totalDocs: number }>("/tags/count", { where: { postCount: { greater_than: 0 } } }, [TAG_LISTS_TAG]);
   return res?.totalDocs ?? 0;
 }
 
@@ -503,8 +550,7 @@ export async function findPageBySlug(slug: string): Promise<WPPage | null> {
   const res = await cms<FindResult<PPage>>(
     "/pages",
     { where: { slug: { equals: slug } }, limit: 1, depth: 0, select: { slug: true, title: true, contentHtml: true, updatedAt: true } },
-    ["pages", `page-${slug}`],
-    600
+    ["pages", `page-${slug}`]
   ).catch(() => null);
   const p = res?.docs[0];
   if (!p) return null;

@@ -133,6 +133,8 @@ export async function getPosts(params: {
   authorId?: number;
   /** Payload only: "count" for archives that show page numbers (see findPosts). */
   total?: "count" | number;
+  /** Payload only: shared box beside a story, refreshed daily (see findPosts). */
+  sidebar?: boolean;
 } = {}) {
   if (USE_PAYLOAD) {
     // A `fields` list means a light query (sitemaps, counters): ids, dates, categories.

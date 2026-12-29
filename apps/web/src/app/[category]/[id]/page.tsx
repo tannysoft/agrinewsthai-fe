@@ -34,7 +34,7 @@ import {
   newsArticleSchema,
 } from "@/lib/schema";
 
-export const revalidate = 900;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 // No paths at build time: each one renders on its first visit and is then
 // cached (ISR) for `revalidate` seconds. Without this, every request renders.
 export function generateStaticParams() {
@@ -154,15 +154,18 @@ export default async function PostPage({ params }: Props) {
   // Only show "updated" when the edit came well after publishing.
   const wasUpdated = new Date(modified).getTime() - new Date(published).getTime() > 60 * 60 * 1000;
 
-  const [{ data: related }, { data: latest }, rankMath] = await Promise.all([
+  // Shared lists (one cached copy per category, one for the site), not one
+  // per story: fetch a few extra and drop this story and duplicates here.
+  const [{ data: relatedAll }, { data: latest }, rankMath] = await Promise.all([
     category
-      ? getPosts({ perPage: 6, categories: category.id, exclude: post.id })
+      ? getPosts({ perPage: 7, categories: category.id, sidebar: true })
       : Promise.resolve({ data: [] }),
-    getPosts({ perPage: 10, exclude: post.id }),
+    getPosts({ perPage: 12, sidebar: true }),
     getSeoHead(post),
   ]);
+  const related = relatedAll.filter((p) => p.id !== post.id).slice(0, 6);
   const relatedIds = new Set(related.map((p) => p.id));
-  const latestList = latest.filter((p) => !relatedIds.has(p.id)).slice(0, 5);
+  const latestList = latest.filter((p) => p.id !== post.id && !relatedIds.has(p.id)).slice(0, 5);
 
   const shareUrl = `${SITE_URL}${canonical}`;
 

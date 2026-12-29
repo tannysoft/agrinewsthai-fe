@@ -7,7 +7,7 @@ import {
 } from "@/lib/sitemap-xml";
 import { getTotalPostCount, getTotalTagCount } from "@/lib/wp-count";
 
-export const revalidate = 3600;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 
 async function latestPostModified(): Promise<string | null> {
   try {

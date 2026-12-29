@@ -2,7 +2,7 @@ import { SITE_ORIGIN, XML_HEADERS, urlSetXml } from "@/lib/sitemap-xml";
 import { CROPS } from "@/lib/crops";
 import { TOPICS } from "@/lib/topics";
 
-export const revalidate = 3600;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 
 const STATIC_PAGES: { path: string; priority: number; changefreq: "hourly" | "daily" | "weekly" | "monthly" }[] = [
   { path: "/", priority: 1.0, changefreq: "daily" },

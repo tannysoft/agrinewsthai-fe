@@ -5,7 +5,7 @@ import { PostCard } from "@/components/PostCard";
 import { Pagination } from "@/components/Pagination";
 import { ArchiveHeader } from "@/components/ArchiveHeader";
 
-export const revalidate = 900;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 // No paths at build time: each one renders on its first visit and is then
 // cached (ISR) for `revalidate` seconds. Without this, every request renders.
 export function generateStaticParams() {

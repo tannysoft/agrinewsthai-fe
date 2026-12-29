@@ -1,7 +1,7 @@
 import { getCategories } from "@/lib/wp";
 import { SITE_ORIGIN, XML_HEADERS, urlSetXml } from "@/lib/sitemap-xml";
 
-export const revalidate = 3600;
+export const revalidate = 86400; // cached until the CMS clears its tags; daily as a safety net
 
 export async function GET() {
   const categories = await getCategories({ perPage: 100, exclude: [13] });

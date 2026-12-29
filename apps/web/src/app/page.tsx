@@ -19,7 +19,7 @@ import { PostCard, Thumb } from "@/components/PostCard";
 import { SectionHeader, SproutIcon } from "@/components/SectionHeader";
 import { PriceWidget } from "@/components/PriceWidget";
 
-export const revalidate = 900;
+export const revalidate = 3600; // hourly for the price strip; stories clear it at once
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
