@@ -93,6 +93,8 @@ export const SCHEDULE_TAG = "schedule";
 const SIDEBAR_TAG = "posts-sidebar";
 /** Tag lists and the tag sitemap: refreshed daily (new tags are created all the time). */
 const TAG_LISTS_TAG = "tag-lists";
+/** On every CMS fetch: "ล้างแคชทั้งเว็บ" in the CMS dashboard clears this one tag. */
+const ALL_CMS_TAG = "cms";
 
 async function cms<T>(path: string, query: Record<string, unknown>, tags: string[], revalidate = DAY): Promise<T | null> {
   const qs = stringify(query, { addQueryPrefix: true, encode: true });
@@ -102,7 +104,7 @@ async function cms<T>(path: string, query: Record<string, unknown>, tags: string
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 500 * attempt));
     try {
-      res = await fetch(url, { next: { revalidate, tags } });
+      res = await fetch(url, { next: { revalidate, tags: [...tags, ALL_CMS_TAG] } });
       if (res.status < 500) break;
     } catch (err) {
       if (attempt === 2) throw err;
