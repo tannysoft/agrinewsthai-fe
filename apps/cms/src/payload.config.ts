@@ -21,6 +21,7 @@ import { NotFoundLogs } from './collections/NotFoundLogs'
 import { articleEditor } from './lib/editor'
 import { mediaFileURL, MEDIA_URL, WEB_URL } from './lib/env'
 import { cloudflareEmailAdapter } from './lib/email'
+import { imageSizesPlugin } from './hooks/image-sizes'
 import { clearAllCache } from './endpoints/clear-cache'
 
 const filename = fileURLToPath(import.meta.url)
@@ -109,6 +110,7 @@ export default buildConfig({
         },
       },
     }),
+    imageSizesPlugin, // after r2Storage: it needs the uploaded original
     seoPlugin({
       collections: ['posts', 'pages', 'categories', 'tags'],
       uploadsCollection: 'media',

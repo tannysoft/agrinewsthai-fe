@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { isStaff } from '../access'
-import { generateSizes, sizesAfterRead } from '../hooks/image-sizes'
+import { sizesAfterRead } from '../hooks/image-sizes'
 
 /**
  * Images and files (WordPress `attachment`). Stored in the R2 bucket
@@ -37,7 +37,6 @@ export const Media: CollectionConfig = {
         return data
       },
     ],
-    afterChange: [generateSizes],
   },
   fields: [
     { name: 'alt', label: 'ข้อความแทนภาพ (alt)', type: 'text' },

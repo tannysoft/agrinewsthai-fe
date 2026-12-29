@@ -1,4 +1,4 @@
-import type { CollectionAfterChangeHook, FieldHook } from 'payload'
+import type { CollectionAfterChangeHook, FieldHook, Plugin } from 'payload'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { IMAGE_SIZES, RESIZABLE, sizeKey } from '@agrinewsthai/shared/image-sizes'
 import { mediaFileURL } from '../lib/env'
@@ -51,6 +51,7 @@ type R2Like = {
 /**
  * After an upload, write the resized WebP copies next to the original in R2
  * using the Cloudflare Images binding (Workers have no sharp).
+ * Needs the original in R2: registered by `imageSizesPlugin`, not on the collection.
  */
 export const generateSizes: CollectionAfterChangeHook = async ({ doc, previousDoc, operation, req, context }) => {
   if (context.skipSizes) return doc
@@ -65,7 +66,7 @@ export const generateSizes: CollectionAfterChangeHook = async ({ doc, previousDo
     if (!images) return doc
     const key = storageKey(d)
     const original = await r2.get(key)
-    if (!original) return doc
+    if (!original) throw new Error(`original not in R2: ${key}`)
     // Read the original once, then resize to every width in parallel.
     const bytes = new Uint8Array(await new Response(original.body).arrayBuffer())
     await Promise.all(
@@ -80,15 +81,26 @@ export const generateSizes: CollectionAfterChangeHook = async ({ doc, previousDo
         })
       }),
     )
-    await req.payload.update({
-      collection: 'media',
-      id: doc.id,
-      data: { sizesReady: true },
-      context: { skipSizes: true },
-      req,
-    })
+    // Straight to the database: a Local API update would run the upload hooks
+    // again and change the shared req (its file and context).
+    await req.payload.db.updateOne({ collection: 'media', id: doc.id, data: { sizesReady: true }, req })
+    return { ...doc, sizesReady: true }
   } catch (err) {
     req.payload.logger.warn(`image sizes for media ${doc.id}: ${(err as Error).message}`)
   }
   return doc
 }
+
+/**
+ * Adds `generateSizes` after the storage plugin's own afterChange hook, which
+ * is what puts the original in R2. On the collection itself it would run
+ * first and never find the file. List it after r2Storage in `plugins`.
+ */
+export const imageSizesPlugin: Plugin = (config) => ({
+  ...config,
+  collections: config.collections?.map((c) =>
+    c.slug === 'media'
+      ? { ...c, hooks: { ...c.hooks, afterChange: [...(c.hooks?.afterChange ?? []), generateSizes] } }
+      : c,
+  ),
+})
