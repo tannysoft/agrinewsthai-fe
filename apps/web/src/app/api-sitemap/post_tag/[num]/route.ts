@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTags } from "@/lib/wp";
+import { MIN_INDEXED_TAG_POSTS } from "@/lib/payload";
 import {
   POSTS_PER_SITEMAP,
   SITE_ORIGIN,
@@ -28,7 +29,7 @@ async function fetchChunk(pageNum: number): Promise<MinTag[]> {
 
 async function fetchSlice(offset: number, perPage: number): Promise<MinTag[]> {
   try {
-    const { data } = await getTags({ offset, perPage, orderby: "count", order: "desc" });
+    const { data } = await getTags({ offset, perPage, orderby: "count", order: "desc", minCount: MIN_INDEXED_TAG_POSTS });
     return data.map((t) => ({ slug: t.slug }));
   } catch {
     return [];

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getTagBySlug, getPostsByTag, getTags, stripHtml } from "@/lib/wp";
+import { MIN_INDEXED_TAG_POSTS } from "@/lib/payload";
 import { PostCard } from "@/components/PostCard";
 import { Pagination } from "@/components/Pagination";
 import { ArchiveHeader } from "@/components/ArchiveHeader";
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: url },
     // Tags with only a couple of stories are thin pages; keep them out of the index.
-    robots: tag.count < 3 ? { index: false, follow: true } : undefined,
+    robots: tag.count < MIN_INDEXED_TAG_POSTS ? { index: false, follow: true } : undefined,
     openGraph: {
       type: "website",
       url,

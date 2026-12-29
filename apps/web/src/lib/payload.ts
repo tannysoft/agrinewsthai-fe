@@ -512,9 +512,12 @@ export async function findCategoryBySlug(slug: string): Promise<WPCategory | nul
 
 const toTag = (t: PTerm): WPTag => ({ id: t.id, name: t.name, slug: t.slug, description: t.description ?? "", count: t.postCount ?? 0 });
 
-export async function findTags(q: { perPage?: number; page?: number; offset?: number; search?: string; orderby?: "count" | "name"; order?: "asc" | "desc" }) {
+/** Tags with fewer stories are thin pages: noindex, and left out of the sitemap. */
+export const MIN_INDEXED_TAG_POSTS = 3;
+
+export async function findTags(q: { minCount?: number; perPage?: number; page?: number; offset?: number; search?: string; orderby?: "count" | "name"; order?: "asc" | "desc" }) {
   const perPage = q.perPage ?? 100;
-  const and: Where[] = [{ postCount: { greater_than: 0 } }];
+  const and: Where[] = [{ postCount: { greater_than_equal: q.minCount ?? 1 } }];
   if (q.search) and.push({ name: { like: q.search } });
   const field = q.orderby === "name" ? "name" : "postCount";
   const dir = q.order ?? (field === "name" ? "asc" : "desc");
@@ -541,8 +544,9 @@ export async function findTagByName(name: string): Promise<WPTag | null> {
   return res?.docs[0] ? toTag(res.docs[0]) : null;
 }
 
+/** Number of tags in the sitemap. */
 export async function countTags() {
-  const res = await cms<{ totalDocs: number }>("/tags/count", { where: { postCount: { greater_than: 0 } } }, [TAG_LISTS_TAG]);
+  const res = await cms<{ totalDocs: number }>("/tags/count", { where: { postCount: { greater_than_equal: MIN_INDEXED_TAG_POSTS } } }, [TAG_LISTS_TAG]);
   return res?.totalDocs ?? 0;
 }
 
