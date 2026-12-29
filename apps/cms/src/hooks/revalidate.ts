@@ -22,15 +22,36 @@ async function notify(tags: string[], req: { payload: { logger: { warn: (m: stri
   }
 }
 
+/** Ids of a relationship value: an id, a populated doc, or a list of either. */
+const ids = (v: unknown): (string | number)[] =>
+  (Array.isArray(v) ? v : v == null ? [] : [v])
+    .map((x) => (x && typeof x === 'object' ? (x as { id?: string | number }).id : (x as string | number)))
+    .filter((x): x is string | number => x !== undefined && x !== null && x !== '')
+
+const isFuture = (iso: unknown) => typeof iso === 'string' && Date.parse(iso) > Date.now()
+
+/**
+ * Website cache tags a saved document touches (apps/web/src/lib/payload.ts).
+ * A story clears its own page, the lists of its categories, tags and author,
+ * and the unfiltered lists ("posts": home, feeds, sitemaps) — not every page
+ * on the site. "schedule" is added when it is (or was) scheduled for later.
+ */
 const tagsFor = (collection: string, doc: Record<string, unknown>): string[] => {
   const id = doc.id
   switch (collection) {
     case 'posts':
-      return ['posts', `post-${id}`]
+      return [
+        'posts',
+        `post-${id}`,
+        ...ids(doc.categories).map((c) => `cat-posts-${c}`),
+        ...ids(doc.tags).map((t) => `tag-posts-${t}`),
+        ...ids(doc.author).map((a) => `author-posts-${a}`),
+        ...(isFuture(doc.publishedAt) ? ['schedule'] : []),
+      ]
     case 'pages':
       return ['pages', `page-${doc.slug}`]
     case 'categories':
-      return ['categories', 'posts']
+      return ['categories', 'posts', `cat-posts-${id}`]
     case 'tags':
       return ['tags', `tag-${doc.slug}`]
     default:
@@ -45,7 +66,8 @@ export const revalidateAfterChange =
     // Nothing public changed: never published before or after this save.
     if (doc._status === 'draft' && previousDoc?._status !== 'published') return doc
     const tags = new Set(tagsFor(collection, doc))
-    if (previousDoc?.slug && previousDoc.slug !== doc.slug) tagsFor(collection, previousDoc).forEach((t) => tags.add(t))
+    // The old slug, categories, tags, author or schedule: lists it has left.
+    if (previousDoc) tagsFor(collection, previousDoc).forEach((t) => tags.add(t))
     await notify([...tags], req)
     return doc
   }
