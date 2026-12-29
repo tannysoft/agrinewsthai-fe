@@ -67,6 +67,24 @@ function compile(rules: RedirectRule[]): Compiled {
   return out;
 }
 
+/** Data-centre cache shared by instances (Workers only; absent in Node). */
+const edgeCache = () => (globalThis as { caches?: { default?: Cache } }).caches?.default;
+const EDGE_KEY = "https://www.agrinewsthai.com/__redirect-rules";
+
+/** Fill a fresh instance from the data-centre cache; true when it had a list. */
+async function loadFromEdge(): Promise<boolean> {
+  try {
+    const res = await edgeCache()?.match(EDGE_KEY);
+    if (!res) return false;
+    const { at, docs } = (await res.json()) as { at: number; docs: RedirectRule[] };
+    compiled = compile(docs);
+    loadedAt = at;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function load(): Promise<void> {
   const qs = new URLSearchParams({
     "where[enabled][equals]": "true",
@@ -82,8 +100,15 @@ async function load(): Promise<void> {
     const res = await fetch(`${CMS_URL}/api/redirects?${qs}`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
     if (!res.ok) throw new Error(`CMS ${res.status}`);
     const body = (await res.json()) as { docs?: RedirectRule[] };
-    compiled = compile(body.docs ?? []);
+    const docs = body.docs ?? [];
+    compiled = compile(docs);
     loadedAt = Date.now();
+    await edgeCache()
+      ?.put(
+        EDGE_KEY,
+        new Response(JSON.stringify({ at: loadedAt, docs }), { headers: { "content-type": "application/json", "cache-control": "max-age=86400" } })
+      )
+      .catch(() => undefined);
   } catch {
     // Keep the previous list; retry soon.
     loadedAt = Date.now() - TTL + RETRY;
@@ -91,13 +116,13 @@ async function load(): Promise<void> {
 }
 
 /**
- * Current rules. A fresh instance waits for them; later stale calls refresh
- * in the background. Workers can't share a promise between requests (one
+ * Current rules. A fresh instance takes the data centre's copy, and waits for
+ * the CMS only when there is none; stale rules refresh in the background. Workers can't share a promise between requests (one
  * started by a request that has ended never settles), so every request awaits
  * or hands to `background` only a load it started itself.
  */
 export async function rules(background: (p: Promise<unknown>) => void): Promise<Compiled> {
-  if (loadedAt === 0) {
+  if (loadedAt === 0 && !(await loadFromEdge())) {
     await load();
     return compiled;
   }

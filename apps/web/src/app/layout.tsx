@@ -84,6 +84,8 @@ export default async function RootLayout({
       className={`${googleSans.variable} ${notoSansThai.variable} antialiased`}
     >
       <body className="flex flex-col min-h-screen">
+        {/* Every lead photo comes from here; React moves this to <head>. */}
+        <link rel="preconnect" href="https://files.agrinewsthai.com" />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:bg-leaf focus:text-white focus:px-4 focus:py-2 focus:rounded-md"

@@ -401,6 +401,7 @@ export async function findPostById(id: number): Promise<CMSPost | null> {
     {
       where: { id: { equals: id } },
       limit: 1,
+      pagination: false,
       depth: 1,
       select: { ...LIST_SELECT, contentHtml: true, meta: true },
       populate: POPULATE,

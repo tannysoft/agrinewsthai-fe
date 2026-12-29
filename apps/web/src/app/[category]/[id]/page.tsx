@@ -133,6 +133,9 @@ export default async function PostPage({ params }: Props) {
 
   // Editors previewing from the CMS see the latest draft.
   const { isEnabled: preview } = await draftMode();
+  // Not about this story, so it needn't wait for it.
+  const latestPosts = getPosts({ perPage: 12, sidebar: true });
+  latestPosts.catch(() => undefined); // awaited below; a missing story returns first
   const post = await getPostById(postId, { draft: preview });
   if (!post) notFound();
 
@@ -160,7 +163,7 @@ export default async function PostPage({ params }: Props) {
     category
       ? getPosts({ perPage: 7, categories: category.id, sidebar: true })
       : Promise.resolve({ data: [] }),
-    getPosts({ perPage: 12, sidebar: true }),
+    latestPosts,
     getSeoHead(post),
   ]);
   const related = relatedAll.filter((p) => p.id !== post.id).slice(0, 6);
