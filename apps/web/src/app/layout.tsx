@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Google_Sans, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
+import { fontVariables } from "./fonts";
 import { Masthead } from "@/components/Masthead";
 import { Colophon } from "@/components/Colophon";
 import { Analytics } from "@/components/Analytics";
@@ -11,21 +11,6 @@ import { DEFAULT_OG_IMAGES, organizationSchema, websiteSchema } from "@/lib/sche
 
 /** GA4 measurement ID (stream "www.agrinewsthai.com - GA4"). */
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-GZRMGKQC0V";
-
-const googleSans = Google_Sans({
-  variable: "--font-google-sans",
-  subsets: ["latin", "thai"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-// Headings and the navigation menu.
-const notoSansThai = Noto_Sans_Thai({
-  variable: "--font-noto-sans-thai",
-  subsets: ["latin", "thai"],
-  weight: ["500", "600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.agrinewsthai.com"),
@@ -74,7 +59,7 @@ export default async function RootLayout({
   return (
     <html
       lang="th"
-      className={`${googleSans.variable} ${notoSansThai.variable} antialiased`}
+      className={`${fontVariables} antialiased`}
     >
       <body className="flex flex-col min-h-screen">
         {/* Every lead photo comes from here; React moves this to <head>. */}
