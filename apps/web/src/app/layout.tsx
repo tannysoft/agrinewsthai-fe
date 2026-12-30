@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { Google_Sans, Noto_Sans_Thai } from "next/font/google";
 import "./globals.css";
 import { Masthead } from "@/components/Masthead";
 import { Colophon } from "@/components/Colophon";
+import { Analytics } from "@/components/Analytics";
 import { CookieNotice } from "@/components/CookieNotice";
 import { JsonLd } from "@/components/JsonLd";
 import { getCategories } from "@/lib/wp";
-import { organizationSchema, websiteSchema } from "@/lib/schema";
+import { DEFAULT_OG_IMAGES, organizationSchema, websiteSchema } from "@/lib/schema";
 
 /** GA4 measurement ID (stream "www.agrinewsthai.com - GA4"). */
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-GZRMGKQC0V";
@@ -44,14 +44,7 @@ export const metadata: Metadata = {
       "อัปเดตข่าวเกษตรล่าสุดทุกวัน ข้าว ทุเรียน ยางพารา ปศุสัตว์ ประมง น้ำและนโยบายกระทรวงเกษตรฯ อ่านก่อนใครที่เรื่องเล่าข่าวเกษตร",
     siteName: "เรื่องเล่าข่าวเกษตร",
     url: "https://www.agrinewsthai.com",
-    images: [
-      {
-        url: "/logo.svg",
-        width: 904,
-        height: 311,
-        alt: "เรื่องเล่าข่าวเกษตร",
-      },
-    ],
+    images: DEFAULT_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
@@ -97,8 +90,8 @@ export default async function RootLayout({
         <main id="main" className="flex-1">{children}</main>
         <Colophon categories={categories} />
         <CookieNotice />
+        {process.env.NODE_ENV === "production" && <Analytics gaId={GA_ID} />}
       </body>
-      {process.env.NODE_ENV === "production" && <GoogleAnalytics gaId={GA_ID} />}
     </html>
   );
 }

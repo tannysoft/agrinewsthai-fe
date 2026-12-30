@@ -1,7 +1,7 @@
 "use client";
 
-import Script from "next/script";
 import { useEffect } from "react";
+import { LateScript } from "./LateScript";
 
 /**
  * "Add as a preferred source on Google".
@@ -13,6 +13,8 @@ import { useEffect } from "react";
  * documented deeplink.
  */
 const DEEPLINK = "https://www.google.com/preferences/source?q=agrinewsthai.com";
+
+const SDK_ATTRS = { "preferred-sources-control": "manual" };
 
 type PreferredSourceApi = {
   init: (opts: { theme?: "light" | "dark"; lang?: string }) => void;
@@ -42,12 +44,7 @@ export function PreferredSourceButton({ className = "" }: { className?: string }
   useEffect(ensureInit, []);
   return (
     <>
-      <Script
-        id="google-preferred-source"
-        src="https://news.google.com/swg/js/v1/publisher.js"
-        strategy="afterInteractive"
-        preferred-sources-control="manual"
-      />
+      <LateScript id="google-preferred-source" src="https://news.google.com/swg/js/v1/publisher.js" attrs={SDK_ATTRS} />
       <a
         href={DEEPLINK}
         target="_blank"

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { stripHtml, type WPCategory } from "./wp";
 import { CATEGORY_COPY, NOINDEX_CATEGORY_SLUGS } from "./categories";
-import { SITE_URL } from "./schema";
+import { DEFAULT_OG_IMAGES, SITE_URL } from "./schema";
 
 export function categoryCopy(cat: WPCategory) {
   const copy = CATEGORY_COPY[cat.slug];
@@ -26,6 +26,6 @@ export function categoryMetadata(cat: WPCategory, page = 1): Metadata {
     alternates: { canonical: url },
     // Only when set: an undefined key would drop the site default (large image previews).
     ...(NOINDEX_CATEGORY_SLUGS.has(cat.slug) && { robots: { index: false, follow: true } }),
-    openGraph: { type: "website", url, title: fullTitle, description, locale: "th_TH" },
+    openGraph: { type: "website", url, title: fullTitle, description, locale: "th_TH", images: DEFAULT_OG_IMAGES },
   };
 }

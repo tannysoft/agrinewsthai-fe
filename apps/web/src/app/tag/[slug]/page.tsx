@@ -10,6 +10,7 @@ import { TopicChip } from "@/components/TopicLink";
 import { topicForTags } from "@/lib/topics";
 import { JsonLd } from "@/components/JsonLd";
 import {
+  DEFAULT_OG_IMAGES,
   SITE_URL,
   breadcrumbSchema,
   tagCategoryToCollection,
@@ -45,6 +46,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `#${tag.name}`,
       description,
       locale: "th_TH",
+      images: DEFAULT_OG_IMAGES,
     },
   };
 }

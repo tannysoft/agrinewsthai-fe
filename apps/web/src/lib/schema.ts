@@ -19,6 +19,8 @@ import {
 import type { RankMathHead } from "./rankmath";
 
 export const SITE_URL = "https://www.agrinewsthai.com";
+/** Share image (PNG: Facebook ignores SVG) for pages without a photo; a page's own openGraph replaces the layout's. */
+export const DEFAULT_OG_IMAGES = [{ url: "/og-default.png", width: 1200, height: 630, alt: "เรื่องเล่าข่าวเกษตร" }];
 export const SITE_NAME = "เรื่องเล่าข่าวเกษตร";
 export const SITE_LOGO = `${SITE_URL}/logo.svg`;
 /** Google requires a raster publisher logo for news results; app/icon.png is 512×512. */
