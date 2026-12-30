@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 import { isStaff, isEditorOrAdmin } from '../access'
 import { slugFrom } from '../lib/slug'
 import { revalidateAfterChange, revalidateAfterDelete } from '../hooks/revalidate'
+import { uniqueSlug } from '../hooks/unique-slug'
 import { clearDocCache } from '../endpoints/clear-cache'
 
 /** WordPress `post_tag`. Page: /tag/{slug}. */
@@ -26,6 +27,8 @@ export const Tags: CollectionConfig = {
   },
   endpoints: [clearDocCache('tags')],
   hooks: {
+    // The slug comes from the name, so the message belongs there.
+    beforeValidate: [uniqueSlug('tags', 'แท็ก', 'name', 'name')],
     afterChange: [revalidateAfterChange('tags')],
     afterDelete: [revalidateAfterDelete('tags')],
   },
