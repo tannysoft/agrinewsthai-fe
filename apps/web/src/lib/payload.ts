@@ -407,8 +407,9 @@ export async function findPostById(id: number): Promise<CMSPost | null> {
       populate: POPULATE,
     },
     // Only this story's tag: other stories' saves leave its page cached.
+    // A CMS error must throw: null means "no such story", and that 404 is cached.
     [`post-${id}`]
-  ).catch(() => null);
+  );
   const doc = res?.docs[0];
   // Scheduled and not yet due: 404 (not cached) until its time.
   return doc && isDue(doc) ? toWPPost(doc) : null;
@@ -558,7 +559,7 @@ export async function findPageBySlug(slug: string): Promise<WPPage | null> {
     "/pages",
     { where: { slug: { equals: slug } }, limit: 1, depth: 0, select: { slug: true, title: true, contentHtml: true, updatedAt: true } },
     ["pages", `page-${slug}`]
-  ).catch(() => null);
+  );
   const p = res?.docs[0];
   if (!p) return null;
   return { id: p.id, slug: p.slug, modified: bangkok(p.updatedAt), title: { rendered: esc(p.title) }, content: { rendered: p.contentHtml ?? "" } };

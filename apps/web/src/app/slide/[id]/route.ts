@@ -9,7 +9,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const postId = Number(id);
   if (!Number.isInteger(postId) || postId <= 0) return new Response("Not found", { status: 404 });
-  const post = await getPostById(postId).catch(() => null);
+  const post = await getPostById(postId);
   if (!post) return new Response("Not found", { status: 404 });
   const slug = getPrimaryCategory(post)?.slug;
   return Response.redirect(new URL(`/${slug && slug !== "slide" ? slug : "news"}/${postId}`, req.url), 308);
