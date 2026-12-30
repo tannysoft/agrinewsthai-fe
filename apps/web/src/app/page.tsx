@@ -137,7 +137,7 @@ export default async function HomePage() {
 
       {/* ข่าวเกษตร beside a small just-in list */}
       {(news || justIn.length > 0) && (
-        <Band divider={false}>
+        <Band divider={false} below={false}>
           <div className="grid gap-12 lg:grid-cols-12">
             {news && (
               <div className="lg:col-span-8">
@@ -224,14 +224,21 @@ function Band({
   children,
   tinted = false,
   divider = true,
+  below = true,
 }: {
   children: ReactNode;
   tinted?: boolean;
   /** Top rule between plain sections; off when the section above already ends in one. */
   divider?: boolean;
+  /** Far down the page: in the HTML as usual, but not drawn until scrolled near. */
+  below?: boolean;
 }) {
   return (
-    <section className={tinted ? "bg-field" : divider ? "border-t border-line" : undefined}>
+    <section
+      className={`${tinted ? "bg-field" : divider ? "border-t border-line" : ""} ${
+        below ? "[content-visibility:auto] [contain-intrinsic-size:auto_640px]" : ""
+      }`.trim()}
+    >
       <div className="mx-auto max-w-[1400px] px-4 md:px-6 py-12 md:py-14">{children}</div>
     </section>
   );
