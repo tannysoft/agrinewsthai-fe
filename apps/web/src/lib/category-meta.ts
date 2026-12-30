@@ -24,7 +24,8 @@ export function categoryMetadata(cat: WPCategory, page = 1): Metadata {
     title: fullTitle,
     description,
     alternates: { canonical: url },
-    robots: NOINDEX_CATEGORY_SLUGS.has(cat.slug) ? { index: false, follow: true } : undefined,
+    // Only when set: an undefined key would drop the site default (large image previews).
+    ...(NOINDEX_CATEGORY_SLUGS.has(cat.slug) && { robots: { index: false, follow: true } }),
     openGraph: { type: "website", url, title: fullTitle, description, locale: "th_TH" },
   };
 }

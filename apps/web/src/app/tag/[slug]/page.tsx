@@ -37,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     alternates: { canonical: url },
     // Tags with only a couple of stories are thin pages; keep them out of the index.
-    robots: tag.count < MIN_INDEXED_TAG_POSTS ? { index: false, follow: true } : undefined,
+    // Otherwise leave the key out: undefined would drop the site default (large image previews).
+    ...(tag.count < MIN_INDEXED_TAG_POSTS && { robots: { index: false, follow: true } }),
     openGraph: {
       type: "website",
       url,

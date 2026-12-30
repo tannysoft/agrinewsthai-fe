@@ -86,7 +86,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
-    robots,
+    // Only when set: an undefined key would drop the site default (large image previews).
+    ...(robots && { robots }),
     openGraph: {
       title,
       description,
