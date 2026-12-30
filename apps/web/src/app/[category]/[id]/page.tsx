@@ -25,7 +25,8 @@ import { FacebookIcon, LineIcon, XIcon } from "@/components/icons";
 import { PriceWidgetMini } from "@/components/PriceWidgetMini";
 import { PreferredSourceButton, PreferredSourceCard } from "@/components/PreferredSource";
 import { JsonLd } from "@/components/JsonLd";
-import { TopicLinkBox } from "@/components/TopicLink";
+import { CropLinkBox, TopicLinkBox } from "@/components/TopicLink";
+import { cropForTags } from "@/lib/crops";
 import { topicForTags } from "@/lib/topics";
 import { getSeoHead } from "@/lib/rankmath";
 import {
@@ -152,6 +153,7 @@ export default async function PostPage({ params }: Props) {
   const terms: WPTerm[] = post._embedded?.["wp:term"]?.flat() ?? [];
   const tags = terms.filter((t) => t.taxonomy === "post_tag");
   const topic = topicForTags(tags.map((t) => t.name));
+  const crop = topic ? null : cropForTags(tags.map((t) => t.name));
   const mins = readingTime(post.content.rendered);
   const published = post.date_gmt + "Z";
   const authorHref = getAuthorHref(post);
@@ -265,6 +267,7 @@ export default async function PostPage({ params }: Props) {
           )}
 
           {topic && <TopicLinkBox topic={topic} />}
+          {crop && <CropLinkBox crop={crop} />}
 
           <div className="mt-8 flex flex-col gap-4 rounded-lg border border-line p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>

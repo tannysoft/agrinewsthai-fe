@@ -12,6 +12,8 @@ export type Crop = {
   newsQuery: string;
   intro: string;
   chart: string;
+  /** Tags of stories that link here, for crops without a topic hub (lib/topics.ts). */
+  matchTags?: string[];
   series: { id: string; label: string }[];
 };
 
@@ -69,6 +71,7 @@ export const CROPS: Crop[] = [
     newsQuery: "มันสำปะหลัง",
     intro: "ราคามันสำปะหลังที่เกษตรกรขายได้ ราคามันเส้น และแป้งมันสำปะหลัง",
     chart: "W16031",
+    matchTags: ["มันสำปะหลัง", "ราคามันสำปะหลัง", "มันสำปะหลังไทย", "มันเส้น", "แป้งมันสำปะหลัง", "ส่งออกมันสำปะหลัง", "โรคใบด่างมันสำปะหลัง", "ใบด่างมันสำปะหลัง", "พันธุ์มันสำปะหลัง", "ท่อนพันธุ์มันสำปะหลัง"],
     series: [
       { id: "W16031", label: "มันสำปะหลัง เกษตรกรขายได้ (นครราชสีมา แป้ง 25%)" },
       { id: "W16001", label: "มันเส้น ส่งมอบคลังสินค้า จ.อยุธยา" },
@@ -99,6 +102,7 @@ export const CROPS: Crop[] = [
     newsQuery: "สุกร",
     intro: "ราคาสุกรมีชีวิตหน้าฟาร์ม ราคาทั่วไป และราคาสุกรชำแหละ",
     chart: "W11004",
+    matchTags: ["หมู", "สุกร", "ราคาหมู", "ราคาสุกร", "หมูแพง", "เนื้อหมู", "เนื้อสุกร", "หมูเถื่อน", "ผู้เลี้ยงหมู", "ผู้เลี้ยงสุกร", "ฟาร์มหมู", "ฟาร์มสุกร", "สมาคมผู้เลี้ยงสุกร", "สมาคมผู้เลี้ยงสุกรแห่งชาติ"],
     series: [
       { id: "W11004", label: "สุกรมีชีวิต หน้าฟาร์ม" },
       { id: "W11003", label: "สุกรมีชีวิต ทั่วไป" },
@@ -113,6 +117,7 @@ export const CROPS: Crop[] = [
     newsQuery: "ข้าวโพด",
     intro: "ราคาข้าวโพดเลี้ยงสัตว์ที่เกษตรกรขายได้และราคาโรงงานอาหารสัตว์",
     chart: "W16035",
+    matchTags: ["ข้าวโพดเลี้ยงสัตว์", "ข้าวโพด", "ราคาข้าวโพด", "การผลิตข้าวโพดเลี้ยงสัตว์", "นำเข้าข้าวโพดเลี้ยงสัตว์"],
     series: [
       { id: "W16035", label: "ข้าวโพดเลี้ยงสัตว์ เมล็ด ความชื้นไม่เกิน 14.5% จ.เพชรบูรณ์" },
       { id: "W16042", label: "ข้าวโพดเลี้ยงสัตว์ เมล็ด ความชื้นไม่เกิน 30% จ.เพชรบูรณ์" },
@@ -120,5 +125,11 @@ export const CROPS: Crop[] = [
     ],
   },
 ];
+
+/** The price page a story links to, from its tag names. */
+export function cropForTags(tagNames: string[]): Crop | null {
+  const names = new Set(tagNames);
+  return CROPS.find((c) => c.matchTags?.some((m) => names.has(m))) ?? null;
+}
 
 export const getCrop = (slug: string) => CROPS.find((c) => c.slug === slug) ?? null;

@@ -3,7 +3,7 @@ import { StaleNote } from "@/components/StaleNote";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CROPS, getCrop } from "@/lib/crops";
-import { formatPrice, getDITSeries, isStale, midPrice, priceDateShort, type DITPriceRecord } from "@/lib/dit";
+import { formatBaht, formatPrice, getDITSeries, isStale, midPrice, priceDateShort, type DITPriceRecord } from "@/lib/dit";
 import { getPosts } from "@/lib/wp";
 import { ArchiveHeader } from "@/components/ArchiveHeader";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -46,6 +46,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const monthName = (ym: string) =>
+  new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" });
+
+/** Lowest and highest reported price; a day may have only one of the two. */
+function priceRange(rows: DITPriceRecord[]) {
+  const all = rows
+    .flatMap((r) => [r.product_min, r.product_max])
+    .filter((v) => v !== null && v !== undefined && v !== "")
+    .map(Number)
+    .filter(Number.isFinite);
+  return { min: Math.min(...all), max: Math.max(...all) };
+}
+
+/** Average (of daily mid prices), lowest and highest price per month, newest first. */
+function monthly(history: DITPriceRecord[]) {
+  const months = new Map<string, DITPriceRecord[]>();
+  for (const r of history) {
+    const ym = r.price_date.slice(0, 7);
+    months.set(ym, [...(months.get(ym) ?? []), r]);
+  }
+  return [...months]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 12)
+    .map(([ym, v]) => ({ ym, avg: v.reduce((s, r) => s + midPrice(r), 0) / v.length, ...priceRange(v), days: v.length }));
+}
+
 function Change({ latest, previous }: { latest: DITPriceRecord | null; previous: DITPriceRecord | null }) {
   if (!latest || !previous) return <span className="text-ink-3">–</span>;
   const diff = midPrice(latest) - midPrice(previous);
@@ -65,14 +91,19 @@ export default async function CropPricePage({ params }: Props) {
   if (!crop) notFound();
 
   const [rows, { data: news }] = await Promise.all([
-    Promise.all(crop.series.map(async (s) => ({ ...s, ...(await getDITSeries(s.id, s.id === crop.chart ? 90 : 14)) }))),
+    Promise.all(crop.series.map(async (s) => ({ ...s, ...(await getDITSeries(s.id, s.id === crop.chart ? 365 : 14)) }))),
     getPosts({ perPage: 6, search: crop.newsQuery, orderby: "date" }),
   ]);
   const head = rows.find((r) => r.id === crop.chart)!;
   const priced = rows.filter((r) => r.latest);
   const updated = priced.map((r) => r.latest!.price_date).sort().at(-1);
 
-  const points = head.history.map((r) => ({ date: r.price_date.slice(0, 10), value: midPrice(r), range: formatPrice(r) }));
+  // The chart covers 90 days up to the latest price; the monthly table a year.
+  const chartFrom = head.latest ? Date.parse(head.latest.price_date.replace(" ", "T")) - 90 * 86_400_000 : 0;
+  const chartRows = head.history.filter((r) => Date.parse(r.price_date.replace(" ", "T")) >= chartFrom);
+  const months = monthly(head.history);
+  const range = priceRange(chartRows);
+  const points = chartRows.map((r) => ({ date: r.price_date.slice(0, 10), value: midPrice(r), range: formatPrice(r) }));
   const url = `${SITE_URL}/prices/${crop.slug}`;
   const hub = topicForCrop(crop.slug);
 
@@ -187,6 +218,45 @@ export default async function CropPricePage({ params }: Props) {
           </p>
         </div>
       </section>
+
+      {head.latest && months.length > 1 && (
+        <section className="border-t border-line">
+          <div className="mx-auto max-w-[1400px] px-4 md:px-6 py-10 md:py-12">
+            <SectionHeader title={`ราคา${crop.name}ย้อนหลังรายเดือน`} />
+            <p className="max-w-3xl leading-relaxed text-ink-2">
+              {head.label} ราคาล่าสุด {formatPrice(head.latest)} {head.latest.unit} (ข้อมูลวันที่ {thDate(head.latest.price_date)}) ในช่วง 90
+              วันก่อนราคาล่าสุด ราคาอยู่ระหว่าง {formatBaht(range.min)} ถึง {formatBaht(range.max)} {head.latest.unit}
+            </p>
+            <div className="mt-5 overflow-x-auto rounded-lg border border-line">
+              <table className="w-full border-collapse text-left tabular-nums">
+                <thead className="bg-field text-sm text-ink-2">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-semibold">เดือน</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right">เฉลี่ย</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right">ต่ำสุด</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right">สูงสุด</th>
+                    <th scope="col" className="px-4 py-3 font-semibold text-right hidden sm:table-cell">วันที่มีราคา</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {months.map((m) => (
+                    <tr key={m.ym}>
+                      <td className="px-4 py-3 text-ink">{monthName(m.ym)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-ink">{formatBaht(m.avg)}</td>
+                      <td className="px-4 py-3 text-right text-ink-2">{formatBaht(m.min)}</td>
+                      <td className="px-4 py-3 text-right text-ink-2">{formatBaht(m.max)}</td>
+                      <td className="px-4 py-3 text-right text-ink-3 hidden sm:table-cell">{m.days} วัน</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-sm text-ink-3">
+              {head.label} หน่วย {head.latest.unit} ข้อมูลจากกรมการค้าภายใน ค่าเฉลี่ยคิดจากค่ากลางของราคาแต่ละวัน
+            </p>
+          </div>
+        </section>
+      )}
 
       <section className="bg-field">
         <div className="mx-auto max-w-[1400px] px-4 md:px-6 py-8">
