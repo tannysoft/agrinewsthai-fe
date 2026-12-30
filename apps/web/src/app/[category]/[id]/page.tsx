@@ -13,6 +13,7 @@ import {
   getPostById,
   getPostHref,
   getPosts,
+  getRelatedPosts,
   getPrimaryCategory,
   prepareContentHtml,
   stripHtml,
@@ -158,16 +159,18 @@ export default async function PostPage({ params }: Props) {
   // Only show "updated" when the edit came well after publishing.
   const wasUpdated = new Date(modified).getTime() - new Date(published).getTime() > 60 * 60 * 1000;
 
-  // Shared lists (one cached copy per category, one for the site), not one
-  // per story: fetch a few extra and drop this story and duplicates here.
-  const [{ data: relatedAll }, { data: latest }, rankMath] = await Promise.all([
+  // Same subject first (shared tags), then the story's own category. That list
+  // and the latest one are shared copies, so drop this story and duplicates here.
+  const [sameSubject, { data: sameCategory }, { data: latest }, rankMath] = await Promise.all([
+    getRelatedPosts(post, 6),
     category
-      ? getPosts({ perPage: 7, categories: category.id, sidebar: true })
+      ? getPosts({ perPage: 13, primaryCategory: category.id, sidebar: true })
       : Promise.resolve({ data: [] }),
     latestPosts,
     getSeoHead(post),
   ]);
-  const related = relatedAll.filter((p) => p.id !== post.id).slice(0, 6);
+  const sameIds = new Set([post.id, ...sameSubject.map((p) => p.id)]);
+  const related = [...sameSubject, ...sameCategory.filter((p) => !sameIds.has(p.id))].slice(0, 6);
   const relatedIds = new Set(related.map((p) => p.id));
   const latestList = latest.filter((p) => p.id !== post.id && !relatedIds.has(p.id)).slice(0, 5);
 
@@ -243,7 +246,7 @@ export default async function PostPage({ params }: Props) {
 
           <div
             className="wp-content mt-8"
-            dangerouslySetInnerHTML={{ __html: prepareContentHtml(post.content.rendered, title) }}
+            dangerouslySetInnerHTML={{ __html: prepareContentHtml(post.content.rendered, title, { eagerFirst: !img }) }}
           />
 
           {tags.length > 0 && (

@@ -74,7 +74,7 @@ const POPULATE = {
   // prefix + mimeType: the CMS builds `url` and `sizes` from them.
   media: { url: true, filename: true, prefix: true, mimeType: true, alt: true, width: true, height: true, sizes: true, sizesReady: true },
   categories: { name: true, slug: true },
-  tags: { name: true, slug: true },
+  tags: { name: true, slug: true, postCount: true },
   users: { name: true, slug: true },
 };
 
@@ -154,6 +154,7 @@ const term = (t: PTerm, taxonomy: "category" | "post_tag"): WPTerm => ({
   slug: t.slug,
   taxonomy,
   link: taxonomy === "category" ? `${SITE}/${t.slug}` : `${SITE}/tag/${t.slug}`,
+  count: t.postCount ?? undefined,
 });
 
 export function toWPPost(p: PPost): CMSPost {
@@ -237,6 +238,8 @@ export type PostQuery = {
   perPage?: number;
   categories?: number | number[];
   categoriesExclude?: number[];
+  /** Stories filed under this category first, not just listed in it. */
+  primaryCategory?: number;
   exclude?: number | number[];
   include?: number[];
   search?: string;
@@ -297,6 +300,7 @@ export async function findPosts(q: PostQuery) {
   if (list(q.categories).length) and.push({ categories: { in: list(q.categories) } });
   // Exclusion on a has-many field matches posts with *any other* category, so
   // exclude by the (single) primary category instead.
+  if (q.primaryCategory) and.push({ primaryCategory: { equals: q.primaryCategory } });
   if (q.categoriesExclude?.length) and.push({ primaryCategory: { not_in: q.categoriesExclude } });
   if (!q.sidebar && list(q.exclude).length) and.push({ id: { not_in: list(q.exclude) } });
   if (q.include?.length) and.push({ id: { in: q.include } });
@@ -356,6 +360,53 @@ export async function findPosts(q: PostQuery) {
     total,
     totalPages: Math.ceil(total / perPage),
   };
+}
+
+/** Tags on more stories than this say little about what a story is about. */
+const RELATED_MAX_TAG_POSTS = 150;
+const RELATED_LIMIT = 30;
+
+/**
+ * Stories about the same thing: they share this story's rarest tags (a fish,
+ * a crop, a person), the rarest counting most. One query per story, kept for
+ * a week. May return fewer than `count`; the caller fills up from the category.
+ */
+export async function findRelatedPosts(post: WPPost, count: number): Promise<CMSPost[]> {
+  const rare = (post._embedded?.["wp:term"]?.flat() ?? [])
+    .filter((t) => t.taxonomy === "post_tag" && (t.count ?? 0) >= 2 && t.count! <= RELATED_MAX_TAG_POSTS)
+    .sort((a, b) => a.count! - b.count! || a.id - b.id);
+  // Rarest first, only as many as one query returns in full: a common tag's
+  // recent stories would push out the older, closer ones.
+  const used: typeof rare = [];
+  let sum = 0;
+  for (const t of rare) {
+    if (used.length && sum + t.count! > RELATED_LIMIT) break;
+    used.push(t);
+    sum += t.count!;
+  }
+  if (!used.length) return [];
+  const res = await cms<FindResult<PPost>>(
+    "/posts",
+    {
+      where: { tags: { in: used.map((t) => t.id) } },
+      limit: RELATED_LIMIT,
+      pagination: false,
+      sort: "-publishedAt",
+      depth: 1,
+      select: LIST_SELECT,
+      populate: POPULATE,
+    },
+    [SIDEBAR_TAG],
+    7 * DAY
+  );
+  const weight = new Map(used.map((t) => [t.id, 1 / t.count!]));
+  const score = (p: CMSPost) => p.tags.reduce((s, id) => s + (weight.get(id) ?? 0), 0);
+  // Array.sort is stable: equal scores stay newest first.
+  return (res?.docs ?? [])
+    .filter((d) => d.id !== post.id && isDue(d))
+    .map(toWPPost)
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, count);
 }
 
 /** Cache tag of category counts (menu order): time-based only (the CMS never sends it). */

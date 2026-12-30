@@ -119,6 +119,8 @@ export async function getPosts(params: {
   exclude?: number | number[];
   include?: number[];
   search?: string;
+  /** Payload only: stories filed under this category first. */
+  primaryCategory?: number;
   /** Payload only: search story bodies too (search page). */
   searchBody?: boolean;
   slug?: string;
@@ -162,6 +164,11 @@ export async function getPosts(params: {
     },
     { tags: ["wp-posts"] }
   );
+}
+
+/** Stories sharing this story's most specific tags, best match first (CMS only). */
+export async function getRelatedPosts(post: WPPost, count: number): Promise<WPPost[]> {
+  return USE_PAYLOAD ? cms.findRelatedPosts(post, count) : [];
 }
 
 export async function getPostBySlug(slug: string) {
@@ -372,7 +379,7 @@ export function isFilenameAlt(alt: string): boolean {
  * images, and replace empty or filename-like alt text with a description
  * derived from the headline.
  */
-export function prepareContentHtml(html: string, title: string): string {
+export function prepareContentHtml(html: string, title: string, { eagerFirst = true } = {}): string {
   let n = 0;
   const safeTitle = title.replace(/"/g, "&quot;");
   return html.replace(/<img\b[^>]*>/gi, (tag) => {
@@ -383,7 +390,7 @@ export function prepareContentHtml(html: string, title: string): string {
     if (!m) out = out.replace(/<img\b/i, `<img alt="${alt}"`);
     else if (isFilenameAlt(decodeEntities(m[2]))) out = out.replace(m[0], ` alt="${alt}"`);
     if (USE_PAYLOAD) out = resizedSrc(out);
-    if (!/\sloading=/i.test(out)) out = out.replace(/<img\b/i, `<img loading="${n === 1 ? "eager" : "lazy"}"`);
+    if (!/\sloading=/i.test(out)) out = out.replace(/<img\b/i, `<img loading="${n === 1 && eagerFirst ? "eager" : "lazy"}"`);
     if (!/\sdecoding=/i.test(out)) out = out.replace(/<img\b/i, '<img decoding="async"');
     return out;
   });
