@@ -28,12 +28,8 @@ async function fetchChunk(pageNum: number): Promise<MinTag[]> {
 }
 
 async function fetchSlice(offset: number, perPage: number): Promise<MinTag[]> {
-  try {
-    const { data } = await getTags({ offset, perPage, orderby: "count", order: "desc", minCount: MIN_INDEXED_TAG_POSTS });
-    return data.map((t) => ({ slug: t.slug }));
-  } catch {
-    return [];
-  }
+  const { data } = await getTags({ offset, perPage, orderby: "count", order: "desc", minCount: MIN_INDEXED_TAG_POSTS });
+  return data.map((t) => ({ slug: t.slug }));
 }
 
 export async function GET(

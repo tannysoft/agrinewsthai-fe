@@ -15,9 +15,7 @@ async function recentPosts(): Promise<NewsPost[]> {
   const after = new Date(Date.now() - 48 * 3600 * 1000).toISOString().slice(0, 19);
   const out: NewsPost[] = [];
   for (let page = 1; page <= 10; page++) {
-    const batch = await getPosts({ after, page, perPage: 100, orderby: "date", order: "desc", embed: false, fields: ["id", "date_gmt", "title", "categories"] })
-      .then((r) => r.data)
-      .catch(() => [] as NewsPost[]);
+    const { data: batch } = await getPosts({ after, page, perPage: 100, orderby: "date", order: "desc", embed: false, fields: ["id", "date_gmt", "title", "categories"] });
     out.push(...batch);
     if (batch.length < 100) break;
   }

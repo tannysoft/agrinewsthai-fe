@@ -36,12 +36,8 @@ async function fetchChunk(pageNum: number): Promise<MinPost[]> {
 }
 
 async function fetchSlice(offset: number, perPage: number): Promise<MinPost[]> {
-  try {
-    const { data } = await getPosts({ offset, perPage, orderby: "date", order: "desc", embed: false, fields: ["id", "modified", "modified_gmt", "categories"] });
-    return data.map((p) => ({ id: p.id, modified: utcModified(p), categories: p.categories }));
-  } catch {
-    return [];
-  }
+  const { data } = await getPosts({ offset, perPage, orderby: "date", order: "desc", embed: false, fields: ["id", "modified", "modified_gmt", "categories"] });
+  return data.map((p) => ({ id: p.id, modified: utcModified(p), categories: p.categories }));
 }
 
 export async function GET(
