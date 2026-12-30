@@ -365,6 +365,8 @@ export async function findPosts(q: PostQuery) {
 /** Tags on more stories than this say little about what a story is about. */
 const RELATED_MAX_TAG_POSTS = 150;
 const RELATED_LIMIT = 30;
+/** Headline phrases used as tags: they match stories on unrelated subjects. */
+const GENERIC_TAG = /^(รู้หรือไม่|(ทำความ)?รู้จัก.*|คนรู้จักน้อย|ต่างกัน.*|เช็[กค](เลย|ด่วน)?|ของดี|มั่นคง|ฟัก|เปิดตัว|คืออะไร|ทำอย่างไร|ข่าวดี|ด่วน|ล่าสุด|วันนี้)$/;
 
 /**
  * Stories about the same thing: they share this story's rarest tags (a fish,
@@ -373,7 +375,7 @@ const RELATED_LIMIT = 30;
  */
 export async function findRelatedPosts(post: WPPost, count: number): Promise<CMSPost[]> {
   const rare = (post._embedded?.["wp:term"]?.flat() ?? [])
-    .filter((t) => t.taxonomy === "post_tag" && (t.count ?? 0) >= 2 && t.count! <= RELATED_MAX_TAG_POSTS)
+    .filter((t) => t.taxonomy === "post_tag" && !GENERIC_TAG.test(t.name.trim()) && (t.count ?? 0) >= 2 && t.count! <= RELATED_MAX_TAG_POSTS)
     .sort((a, b) => a.count! - b.count! || a.id - b.id);
   // Rarest first, only as many as one query returns in full: a common tag's
   // recent stories would push out the older, closer ones.
@@ -405,6 +407,8 @@ export async function findRelatedPosts(post: WPPost, count: number): Promise<CMS
   return (res?.docs ?? [])
     .filter((d) => d.id !== post.id && isDue(d))
     .map(toWPPost)
+    // Old stories are sometimes published again under the same headline.
+    .filter((p) => p.title.rendered.trim() !== post.title.rendered.trim())
     .sort((a, b) => score(b) - score(a))
     .slice(0, count);
 }
