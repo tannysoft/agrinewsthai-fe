@@ -1,6 +1,7 @@
 import { IntentLink as Link } from "@/components/IntentLink";
 import { Img } from "@/components/Img";
 import type { Metadata } from "next";
+import { preload } from "react-dom";
 import type { ReactNode } from "react";
 import {
   getCategories,
@@ -309,10 +310,19 @@ function Pair({ left, right }: { left: Desk | null; right: Desk | null }) {
   );
 }
 
+/**
+ * Phones ask for 60vw, not the full width: on their dense screens the 768 px
+ * copy is sharp enough behind the headline, and half the size of the 1280 one.
+ */
+const LEAD_SIZES = "(min-width: 1400px) 900px, (min-width: 1024px) 66vw, (min-width: 640px) 100vw, 60vw";
+
 /** Lead story with the headline over the photo; on desktop it fills the row, so it always matches the list beside it. */
 function LeadStory({ post }: { post: WPPost }) {
   const img = getFeaturedImage(post, "large");
   const category = getPrimaryCategory(post);
+  // The photo is the first thing people wait for: ask for it before the fonts.
+  if (img?.webp && img.srcSet)
+    preload(img.src, { as: "image", type: "image/webp", imageSrcSet: img.srcSet, imageSizes: LEAD_SIZES, fetchPriority: "high" });
   return (
     <Link
       href={getPostHref(post)}
@@ -323,7 +333,7 @@ function LeadStory({ post }: { post: WPPost }) {
           img={img}
           fill
           priority
-          sizes="(min-width: 1400px) 900px, (min-width: 1024px) 66vw, 100vw"
+          sizes={LEAD_SIZES}
           className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
         />
       )}
