@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 
 /** A two-leaf seedling in the logo's greens; marks section titles. */
 export function SproutIcon({ className = "" }: { className?: string }) {

@@ -1,9 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { WPCategory } from "@/lib/wp";
+
+type MenuCategory = Pick<WPCategory, "id" | "name" | "slug">;
 
 // Same order as the original site's main menu
 const PRIMARY_SLUGS = [
@@ -20,7 +22,7 @@ const PRIMARY_SLUGS = [
   "column",
 ];
 
-export function Masthead({ categories }: { categories: WPCategory[] }) {
+export function Masthead({ categories }: { categories: MenuCategory[] }) {
   const router = useRouter();
   const pathname = usePathname();
   // Remember which page the overlay was opened on; navigating away closes it.
@@ -55,7 +57,7 @@ export function Masthead({ categories }: { categories: WPCategory[] }) {
 
   const primary = PRIMARY_SLUGS
     .map((slug) => categories.find((c) => c.slug === slug))
-    .filter((c): c is WPCategory => Boolean(c));
+    .filter((c): c is MenuCategory => Boolean(c));
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +81,6 @@ export function Masthead({ categories }: { categories: WPCategory[] }) {
               alt="เรื่องเล่าข่าวเกษตร"
               width={904}
               height={311}
-              fetchPriority="high"
               className="h-10 md:h-14 w-auto"
             />
           </Link>

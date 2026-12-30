@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { Img } from "@/components/Img";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import { StaleNote } from "@/components/StaleNote";
 import { CROPS } from "@/lib/crops";
 import type { ReactNode } from "react";

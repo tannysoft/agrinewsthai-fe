@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/IntentLink";
 import type { WPCategory } from "@/lib/wp";
 import { CROPS } from "@/lib/crops";
 import { TOPICS } from "@/lib/topics";

@@ -55,6 +55,8 @@ export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const categories = await getCategories({ exclude: [13] });
+  // The masthead runs in the browser, so its props are sent with every page: only what it shows.
+  const menu = categories.map(({ id, name, slug }) => ({ id, name, slug }));
 
   return (
     <html
@@ -71,7 +73,7 @@ export default async function RootLayout({
           ข้ามไปยังเนื้อหา
         </a>
         <JsonLd data={[organizationSchema(), websiteSchema()]} />
-        <Masthead categories={categories} />
+        <Masthead categories={menu} />
         <main id="main" className="flex-1">{children}</main>
         <Colophon categories={categories} />
         <CookieNotice />
